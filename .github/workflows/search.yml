@@ -1,0 +1,53 @@
+name: Search
+# The whole search: which packages, reading them, comparing the tables. It runs only when someone presses "Run workflow".
+# Packages are downloaded and read as text. Nothing in them is run.
+on:
+  workflow_dispatch:
+  push:
+    branches: [search]
+permissions:
+  contents: read
+jobs:
+  names:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 search/names.py > names.tsv && cut -f1 names.tsv | sort | uniq -c
+      - uses: actions/upload-artifact@v5
+        with: { name: names, path: names.tsv }
+  read:
+    needs: names
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: names }
+      - run: python3 -W ignore search/read.py names.tsv ${{ matrix.part }} 16 part-${{ matrix.part }}.jsonl
+      - uses: actions/upload-artifact@v5
+        with: { name: "part-${{ matrix.part }}", path: "part-*.jsonl", retention-days: 14 }
+  compare:
+    needs: read
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: "part-*", path: parts }
+      - run: pip install numpy
+      - run: python3 search/compare.py parts found.json tables.bin
+      - run: python3 -W ignore search/look.py found.json 0 1500 > look.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: found
+          path: |
+            found.json
+            tables.bin
+            look.txt
