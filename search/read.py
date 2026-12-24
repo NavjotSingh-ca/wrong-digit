@@ -1,6 +1,6 @@
 """Reads packages and keeps only the decimal numbers, in the order they are written. Nothing from a package is ever run.
    python3 read.py names.tsv PART PARTS out.jsonl"""
-import hashlib, io, json, multiprocessing, re, signal, sys, tarfile, time, urllib.error, urllib.parse, urllib.request, zipfile
+import hashlib, io, json, multiprocessing, re, resource, signal, sys, tarfile, time, urllib.error, urllib.parse, urllib.request, zipfile
 
 AGENT = {"User-Agent": "wrong-digit (github.com/NavjotSingh-ca/wrong-digit)"}
 CODE = tuple(".js .mjs .cjs .ts .py .pyx .pxd .pxi .c .h .cc .cpp .cxx .hpp .hh .f .f90 .f77 .for .f95 .rs .go .java .r .jl .cu .cl .glsl .m .inc".split())
@@ -98,6 +98,7 @@ def late(*_):
 def one(t):
     """[kind, name, version, [[file, fingerprint, numbers, lines], ...]] or the reason why not"""
     signal.signal(signal.SIGALRM, late)
+    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
     signal.alarm(300)  # one strange package must not hold up the rest
     try:
         w = where(*t)
@@ -121,7 +122,15 @@ if __name__ == "__main__":
     todo = [t for t in todo if len(t) == 2 and int(hashlib.md5("\t".join(t).encode()).hexdigest(), 16) % parts == part and not ICONS.search(t[1])]
     seen, count = set(), {"read": 0, "not found": 0, "failed": 0}
     with open(sys.argv[4], "w") as out, multiprocessing.Pool(8, maxtasksperchild=200) as pool:
-        for r in pool.imap_unordered(one, todo):
+        results = pool.imap_unordered(one, todo)
+        while True:
+            try:
+                r = results.next(timeout=600)
+            except StopIteration:
+                break
+            except multiprocessing.TimeoutError:
+                print("gave up waiting for the last ones", file=sys.stderr)
+                break
             if isinstance(r, str):
                 count[r.split(":")[0]] += 1
                 if r != "not found":
