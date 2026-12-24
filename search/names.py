@@ -21,7 +21,7 @@ def npm():
             if len(found) < 250:
                 break
     subprocess.run("npm pack npm-high-impact --silent && tar xzf npm-high-impact-*.tgz", shell=True, check=True)
-    names.update(re.findall(r"'([^']+)'", open("package/lib/top.js").read()))
+    names.update(re.findall(r"^\s*'([\w@./-]+)',?$", open("package/lib/top.js").read(), re.M))
     return names
 
 def pypi():

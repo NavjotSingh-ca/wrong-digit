@@ -1,6 +1,6 @@
 """Reads packages and keeps only the decimal numbers, in the order they are written. Nothing from a package is ever run.
    python3 read.py names.tsv PART PARTS out.jsonl"""
-import hashlib, io, json, re, sys, tarfile, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
+import hashlib, io, json, os, re, sys, tarfile, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 AGENT = {"User-Agent": "wrong-digit (github.com/NavjotSingh-ca/wrong-digit)"}
@@ -13,8 +13,13 @@ def get(url, limit=25_000_000):
     for wait in (2, 5, 12, 30):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as r:
-                b = r.read(limit + 1)
-                return None if len(b) > limit else b
+                b, end = b"", time.time() + 120
+                while time.time() < end and len(b) <= limit:
+                    more = r.read(1_000_000)
+                    if not more:
+                        return b
+                    b += more
+                return None  # too big or too slow
         except urllib.error.HTTPError as e:
             if e.code in (403, 404, 410, 451):
                 return None
@@ -88,7 +93,7 @@ def numbers(code):
 if __name__ == "__main__":
     part, parts = int(sys.argv[2]), int(sys.argv[3])
     todo = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]
-    todo = [t for t in todo if int(hashlib.md5("\t".join(t).encode()).hexdigest(), 16) % parts == part and not ICONS.search(t[1])]
+    todo = [t for t in todo if len(t) == 2 and int(hashlib.md5("\t".join(t).encode()).hexdigest(), 16) % parts == part and not ICONS.search(t[1])]
     out, lock, seen, count = open(sys.argv[4], "w"), threading.Lock(), set(), {"read": 0, "not found": 0, "failed": 0}
     def one(t):
         try:
@@ -114,7 +119,23 @@ if __name__ == "__main__":
         except Exception as e:
             count["failed"] += 1
             print(t, repr(e)[:200], file=sys.stderr)
+    def finish():
+        with lock:
+            out.flush()
+            print(json.dumps(count | {"of": len(todo)}), flush=True)
+    def watch():
+        """a package that never ends must not hold up the rest"""
+        last, since = None, time.time()
+        while True:
+            time.sleep(10)
+            now = sum(count.values())
+            if now != last:
+                last, since = now, time.time()
+            elif time.time() - since > 300:
+                finish()
+                os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
     with ThreadPoolExecutor(8) as p:
         list(p.map(one, todo))
-    out.close()
-    print(json.dumps(count))
+    finish()
+    os._exit(0)
