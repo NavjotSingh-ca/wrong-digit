@@ -1,7 +1,6 @@
 """Reads packages and keeps only the decimal numbers, in the order they are written. Nothing from a package is ever run.
    python3 read.py names.tsv PART PARTS out.jsonl"""
-import hashlib, io, json, os, re, sys, tarfile, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
-from concurrent.futures import ThreadPoolExecutor
+import hashlib, io, json, multiprocessing, re, signal, sys, tarfile, time, urllib.error, urllib.parse, urllib.request, zipfile
 
 AGENT = {"User-Agent": "wrong-digit (github.com/NavjotSingh-ca/wrong-digit)"}
 CODE = tuple(".js .mjs .cjs .ts .py .pyx .pxd .pxi .c .h .cc .cpp .cxx .hpp .hh .f .f90 .f77 .for .f95 .rs .go .java .r .jl .cu .cl .glsl .m .inc".split())
@@ -90,52 +89,49 @@ def numbers(code):
                 break
     return found, lines
 
+class TooSlow(Exception):
+    pass
+
+def late(*_):
+    raise TooSlow
+
+def one(t):
+    """[kind, name, version, [[file, fingerprint, numbers, lines], ...]] or the reason why not"""
+    signal.signal(signal.SIGALRM, late)
+    signal.alarm(300)  # one strange package must not hold up the rest
+    try:
+        w = where(*t)
+        b = w and get(w[1])
+        if not b:
+            return "not found"
+        rows = []
+        for f, c in files(b):
+            n, lines = numbers(c.decode("latin1"))
+            if len(n) >= 8:
+                rows.append([f, hashlib.md5(" ".join(n).encode()).hexdigest(), n, lines])
+        return [t[0], t[1].split("_")[0] if t[0] == "cran" else t[1], w[0], rows]
+    except (Exception, TooSlow) as e:
+        return f"failed: {t} {e!r}"[:200]
+    finally:
+        signal.alarm(0)
+
 if __name__ == "__main__":
     part, parts = int(sys.argv[2]), int(sys.argv[3])
     todo = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]
     todo = [t for t in todo if len(t) == 2 and int(hashlib.md5("\t".join(t).encode()).hexdigest(), 16) % parts == part and not ICONS.search(t[1])]
-    out, lock, seen, count = open(sys.argv[4], "w"), threading.Lock(), set(), {"read": 0, "not found": 0, "failed": 0}
-    def one(t):
-        try:
-            w = where(*t)
-            b = w and get(w[1])
-            if not b:
-                count["not found"] += 1
-                return
-            rows = []
-            for f, c in files(b):
-                n, lines = numbers(c.decode("latin1"))
-                if len(n) < 8:
-                    continue
-                h = hashlib.md5(" ".join(n).encode()).hexdigest()
-                with lock:
-                    old = h in seen
-                    seen.add(h)
-                rows.append([f, h] if old else [f, h, n, lines])
-            with lock:
-                count["read"] += 1
-                if rows:
-                    out.write(json.dumps([t[0], t[1].split("_")[0] if t[0] == "cran" else t[1], w[0], rows], separators=(",", ":")) + "\n")
-        except Exception as e:
-            count["failed"] += 1
-            print(t, repr(e)[:200], file=sys.stderr)
-    def finish():
-        with lock:
-            out.flush()
-            print(json.dumps(count | {"of": len(todo)}), flush=True)
-    def watch():
-        """a package that never ends must not hold up the rest"""
-        last, since = None, time.time()
-        while True:
-            time.sleep(10)
-            now = sum(count.values())
-            if now != last:
-                last, since = now, time.time()
-            elif time.time() - since > 300:
-                finish()
-                os._exit(0)
-    threading.Thread(target=watch, daemon=True).start()
-    with ThreadPoolExecutor(8) as p:
-        list(p.map(one, todo))
-    finish()
-    os._exit(0)
+    seen, count = set(), {"read": 0, "not found": 0, "failed": 0}
+    with open(sys.argv[4], "w") as out, multiprocessing.Pool(8, maxtasksperchild=200) as pool:
+        for r in pool.imap_unordered(one, todo):
+            if isinstance(r, str):
+                count[r.split(":")[0]] += 1
+                if r != "not found":
+                    print(r, file=sys.stderr)
+                continue
+            count["read"] += 1
+            for row in r[3]:
+                if row[1] in seen:
+                    del row[2:]
+                seen.add(row[1])
+            if r[3]:
+                out.write(json.dumps(r, separators=(",", ":")) + "\n")
+    print(json.dumps(count | {"of": len(todo)}))
