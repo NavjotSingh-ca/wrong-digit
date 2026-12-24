@@ -1,0 +1,14 @@
+{
+  "name": "wrong-digit",
+  "version": "1.0.0",
+  "description": "Finds numbers in code that look like a slip of the hand, by comparing tables with those in many published packages",
+  "type": "module",
+  "bin": { "wrong-digit": "bin/wrong-digit.mjs" },
+  "files": ["bin", "data"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" },
+  "repository": { "type": "git", "url": "git+https://github.com/NavjotSingh-ca/wrong-digit.git" },
+  "homepage": "https://navjotsingh-ca.github.io/wrong-digit/",
+  "author": "Navjot Singh",
+  "license": "MIT"
+}

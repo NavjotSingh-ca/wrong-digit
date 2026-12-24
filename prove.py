@@ -1,44 +1,153 @@
-"""Every wrong digit on the list, proven by calculation. Needs only Python 3 and mpmath. Run: python3 prove.py"""
-from mpmath import mp, mpf, pi, cos, sin, acos, quad, sqrt, tan, matrix, besselj
+"""Every number in data/proven.json, checked by calculation. Needs Python 3 and mpmath. Run: python3 prove.py
+
+A check calculates something that has to be true (the weights of a method add up to 1, white stays white, a table is smooth).
+It passes only if the right number fits and the wrong number does not."""
+import json
+import os
+
+from mpmath import acos, besselj, betainc, cos, erfinv, findroot, gammainc, loggamma, log, matrix, mp, mpf, pi, quad, sin, sqrt, tan
+
 mp.dps = 30
-bad = 0
-def say(name, wrong, right, calculated, tolerance, how):
-    global bad
-    w, r, c = mpf(wrong), mpf(right), mpf(calculated)
-    ok = abs(r - c) <= tolerance < abs(w - c)
-    bad += not ok
-    print(f"{'proven' if ok else 'NOT PROVEN'}  {name}\n          written {mp.nstr(mpf(wrong), 16)}, should be {mp.nstr(mpf(right), 16)}, calculated {mp.nstr(c, 14)}  ({how})")
+N = lambda text: [mpf(x) for x in text.split()]
+CHECKS = {}
 
-# Tides: the node factor of J1 is sin(2I) / 0.7214, where I is the tilt of the Moon's orbit (Schureman, 1958). Its average over the 18.6 years:
-I = lambda N: acos(mpf("0.91370") - mpf("0.03569") * cos(N))
-say("J1 tide (IHO list of 2017, @neaps/tide-predictor, @slackwater/engine)", "1.1029", "1.0129", quad(lambda N: sin(2 * I(N)), [0, pi, 2 * pi]) / (2 * pi) / mpf("0.7214"), mpf("0.0002"), "average over the Moon's 18.6-year cycle")
+def check(name, how, tolerance):
+    """the function gets the number and returns how far the result is from what it has to be"""
+    def add(f):
+        CHECKS[name] = (how, mpf(tolerance), f)
+    return add
 
-# Binomial random numbers: the first term of Stirling's series is 1/12, written here as a fraction of 166320
-say("Binomial random numbers (simulation; NumPy until 2.5)", "13680", "13860", mpf(166320) / 12, 0, "166320 / 12")
+def between(xs, ys, x):
+    """the polynomial through these points, at x"""
+    out = mpf(0)
+    for i, (a, b) in enumerate(zip(xs, ys)):
+        for j, c in enumerate(xs):
+            if i != j:
+                b *= (x - c) / (a - c)
+        out += b
+    return out
 
-# Bessel function J0 for x = 8: the published numbers promise an error below 0.0000001
-def J0(third, x=mpf(8)):
-    z, y, a = 8 / x, (8 / x) ** 2, x - mpf("0.785398164")
-    P = 1 + y * (mpf("-0.1098628627e-2") + y * (mpf(third) + y * (mpf("-0.2073370639e-5") + y * mpf("0.2093887211e-6"))))
-    Q = mpf("-0.1562499995e-1") + y * (mpf("0.1430488765e-3") + y * (mpf("-0.6911147651e-5") + y * (mpf("0.7621095161e-6") - y * mpf("0.934935152e-7"))))
-    return sqrt(mpf("0.636619772") / x) * (cos(a) * P - z * sin(a) * Q)
-say("Bessel function J0 (leto-ops), result for x = 8", J0("0.2734510407e-5"), J0("0.2734510407e-4"), besselj(0, 8), mpf("1e-7"), "with 0.2734510407e-5 instead of 0.2734510407e-4")
+@check("growth", "fits between the months before and after it", "0.01")
+def _(x):
+    return x - between(N("19 20 21 23 24"), N("83.2418 84.1996 85.1348 86.941 87.8161"), 22)
 
-# YUV to RGB
-say("Blue in YUV colors (inside @quantumblack/kedro-viz and others)", "2.02311", "2.03211", (1 - mpf("0.114")) / mpf("0.436"), mpf("1e-5"), "(1 - 0.114) / 0.436")
+@check("ralston", "the weights of the four steps add up to 1", "1e-15")
+def _(x):
+    s = sqrt(5)
+    return (263 + 24 * s) / 1812 + (125 - 1000 * s) / 3828 + 1024 * (x + 1623 * s) / 5924787 + (30 - 4 * s) / 123 - 1
 
-# OKLab: white has to stay white, so the row adds up to 1
-say("OKLab color (color-name-list, a script)", "0.6299787995", "0.6299787005", 1 - mpf("0.0883024619") - mpf("0.2817188376"), mpf("1e-10"), "the row adds up to 1")
+@check("rkf45", "the weights of the steps add up to 1", "1e-15")
+def _(x):
+    return mpf(25) / 216 + mpf(1408) / (2565 if x == 4104 else 2564) + 2197 / x - mpf(1) / 5 - 1
 
-# Bradford adaptation from D50 to D65
-B = matrix([["0.8951", "0.2664", "-0.1614"], ["-0.7502", "1.7135", "0.0367"], ["0.0389", "-0.0685", "1.0296"]])
-xy = lambda x, y: matrix([mpf(x) / mpf(y), 1, (1 - mpf(x) - mpf(y)) / mpf(y)])
-s, d = B * xy("0.3457", "0.3585"), B * xy("0.3127", "0.3290")
-M = B ** -1 * matrix([[d[0] / s[0], 0, 0], [0, d[1] / s[1], 0], [0, 0, d[2] / s[2]]]) * B
-say("Color of a D50 white (visualguard)", "-0.0283697594", "-0.0283697094", M[1, 0], mpf("1e-8"), "Bradford's method")
+@check("j1", "Schureman's sin(2I) / 0.7214, averaged over the Moon's 18.6-year cycle", "0.0002")
+def _(x):
+    tilt = lambda n: acos(mpf("0.91370") - mpf("0.03569") * cos(n))
+    return x - quad(lambda n: sin(2 * tilt(n)), [0, pi, 2 * pi]) / (2 * pi) / mpf("0.7214")
 
-# Loudness filter of ITU-R BS.1770, from its analog description at 48 kHz
-f, Q = mpf("1681.974450955533"), mpf("0.7071752369554196")
-K = tan(pi * f / 48000)
-say("Loudness filter (dsp-audio-metrics)", "-1.69065929318281", "-1.69065929318241", 2 * (K * K - 1) / (1 + K / Q + K * K), mpf("1e-13"), "the filter's own formula")
-raise SystemExit(bad)
+@check("earth", "twice the Earth's yearly motion, 6283.07585 radians in 1000 years", "0.001")
+def _(x):
+    return x - 2 * mpf("6283.07585")
+
+@check("robertson", "fits between the lines before and after it", "0.0001")
+def _(x):
+    return x - between(N("250 275 300 350 375 400"), N("0.22511 0.23247 0.24010 0.25591 0.26400 0.27218"), 325)
+
+@check("moon", "follows from the Moon's anomaly and elongation (Chapront)", "0.0001")
+def _(x):
+    return x - (mpf("0.0087414") + mpf("477198.8675055") / mpf("445267.1114034") * mpf("0.0018819"))
+
+@check("bessel0", "J0(8) is as exact as this formula promises", "1e-7")
+def _(x):
+    a = 8 - mpf("0.785398164")
+    p = 1 - mpf("0.1098628627e-2") + x - mpf("0.2073370639e-5") + mpf("0.2093887211e-6")
+    q = -mpf("0.1562499995e-1") + mpf("0.1430488765e-3") - mpf("0.6911147651e-5") + mpf("0.7621095161e-6") - mpf("0.934935152e-7")
+    return sqrt(mpf("0.636619772") / 8) * (cos(a) * p - sin(a) * q) - besselj(0, 8)
+
+@check("bessel1", "J1(8) is as exact as this formula promises", "1e-7")
+def _(x):
+    a = 8 - mpf("2.356194491")
+    p = 1 + mpf("0.183105e-2") - mpf("0.3516396496e-4") + x - mpf("0.240337019e-6")
+    q = mpf("0.04687499995") - mpf("0.2002690873e-3") + mpf("0.8449199096e-5") - mpf("0.88228987e-6") + mpf("0.105787412e-6")
+    return sqrt(mpf("0.636619772") / 8) * (cos(a) * p - sin(a) * q) - besselj(1, 8)
+
+@check("student", "the exact t-value for 200 degrees of freedom, compared at the size of this term", "600")
+def _(x):
+    v, z = mpf(200), sqrt(2) * erfinv(mpf("0.95"))
+    p = lambda t: 1 - betainc(v / 2, mpf(1) / 2, 0, v / (v + t * t), regularized=True) / 2
+    exact = findroot(lambda t: p(t) - mpf("0.975"), z)
+    rest = exact - z - (z**3 + z) / (4 * v) - (5 * z**5 + 16 * z**3 + 3 * z) / (96 * v**2) - (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * v**3)
+    return x - (79 * z**9 + 776 * z**7 + 1482 * z**5 - 1920 * z**3 - 945 * z) / (rest * v**4)
+
+@check("daub9", "the numbers of the filter add up to the square root of 2", "1e-9")
+def _(x):
+    return sum(N(".038077947364 .243834674613 .604823123690 .657288078051 .133197385825 -.293273783279 -.096840783223 .148540749338 .030725681479 -.067632829061 .000250947115 .022361662124 -.004723204758 .001847646883 .000230385764 -.000251963189 .000039347320")) - x - sqrt(2)
+
+@check("daub6", "the numbers of the filter add up to the square root of 2", "1e-9")
+def _(x):
+    return sum(N(".111540743350 .494623890398 .751133908021 .315250351709 -.226264693965 .097501605587 .027522865530 -.031582039318 .000553842201 .004777257511 -.001077301085")) - x - sqrt(2)
+
+@check("oklab", "gray has no color", "1e-6")
+def _(x):
+    return x + mpf("0.7827717662") - mpf("0.8086757660")
+
+@check("binomial", "the first term of Stirling's series is 1/12", "1e-9")
+def _(x):
+    return x / 166320 - mpf(1) / 12
+
+@check("chi2", "10% of the distribution lies above it", "0.0001")
+def _(x):
+    return gammainc(mpf(25) / 2, x / 2, regularized=True) - mpf("0.1")
+
+@check("yuv", "(1 - 0.114) / 0.436", "0.00001")
+def _(x):
+    return x - (1 - mpf("0.114")) / mpf("0.436")
+
+@check("yiq", "gray has no color", "1e-9")
+def _(x):
+    return mpf("0.211456") - mpf("0.522591") + x
+
+@check("ciecat", "white (D65) stays white", "0.0002")
+def _(x):
+    return -x * mpf("0.3127") / mpf("0.3290") + mpf("1.16532") + mpf("0.0457") * (1 - mpf("0.3127") - mpf("0.3290")) / mpf("0.3290") - 1
+
+@check("iodine", "the mass of iodine-127, the only stable iodine", "0.001")
+def _(x):
+    return x - mpf("126.904473")
+
+@check("gamma", "the logarithm of gamma(1) is as exact as this formula promises", "2e-9")
+def _(x):
+    s = 1 + sum(c / (1 + i) for i, c in enumerate([mpf("76.18009173"), mpf("-86.50532033"), mpf("24.01409822"), -x, mpf("0.120858003e-2"), mpf("-0.536382e-5")]))
+    return (mpf("0.5")) * log(mpf("5.5")) - mpf("5.5") + log(mpf("2.50662827465") * s) - loggamma(1)
+
+@check("daub8", "the numbers of the filter add up to 2", "2e-7")
+def _(x):
+    return sum(N("0.32580343 1.01094572 -0.03957503 -0.26450717 0.0436163 0.0465036 -0.01498699")) + x - 2
+
+@check("okscript", "white stays white", "1e-10")
+def _(x):
+    return mpf("0.0883024619") + mpf("0.2817188376") + x - 1
+
+@check("bradford", "Bradford's method, calculated again", "1e-8")
+def _(x):
+    b = matrix([["0.8951", "0.2664", "-0.1614"], ["-0.7502", "1.7135", "0.0367"], ["0.0389", "-0.0685", "1.0296"]])
+    white = lambda p, q: b * matrix([mpf(p) / mpf(q), 1, (1 - mpf(p) - mpf(q)) / mpf(q)])
+    s, d = white("0.3457", "0.3585"), white("0.3127", "0.3290")
+    return x + (b**-1 * matrix([[d[0] / s[0], 0, 0], [0, d[1] / s[1], 0], [0, 0, d[2] / s[2]]]) * b)[1, 0]
+
+@check("loudness", "the filter's own formula at 48 kHz", "1e-13")
+def _(x):
+    k, q = tan(pi * mpf("1681.974450955533") / 48000), mpf("0.7071752369554196")
+    return x + 2 * (k * k - 1) / (1 + k / q + k * k)
+
+if __name__ == "__main__":
+    finds = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "proven.json")))
+    bad = [n for n in CHECKS if n not in {f["id"] for f in finds}]
+    for f in finds:
+        how, tolerance, off = CHECKS[f["id"]]
+        right, wrong = abs(off(mpf(f["right"]))), abs(off(mpf(f["wrong"])))
+        ok = right <= tolerance < wrong
+        bad += [] if ok else [f["id"]]
+        print(f"{'proven    ' if ok else 'NOT PROVEN'} {f['wrong']:>18} should be {f['right']:<18} {f['what']}\n{'':11}{how}: {f['right']} is off by {mp.nstr(right, 2)}, {f['wrong']} by {mp.nstr(wrong, 2)}")
+    print(f"\n{len(finds) - len(bad)} of {len(finds)} proven")
+    raise SystemExit(bool(bad))

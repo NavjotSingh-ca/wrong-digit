@@ -1,0 +1,23 @@
+name: Check
+# After every change: the proofs, the tool, and that the website is built from the same data.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: pip install mpmath && python3 prove.py
+      - run: npm test
+      - run: python3 site.py && git diff --exit-code docs
+      - name: Install it as a package and use it
+        run: |
+          d=$(mktemp -d); f=$(npm pack --silent); cp "$f" "$d"; cd "$d"; npm init -y >/dev/null; npm install --silent "./$f"
+          printf 'f = 1.1029 + 0.1676 * c\n' > tide.py
+          npx wrong-digit tide.py && exit 1 || test $? = 1

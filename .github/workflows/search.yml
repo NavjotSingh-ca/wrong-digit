@@ -3,8 +3,6 @@ name: Search
 # Packages are downloaded and read as text. Nothing in them is run.
 on:
   workflow_dispatch:
-  push:
-    branches: [search]
 permissions:
   contents: read
 jobs:
