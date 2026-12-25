@@ -126,3 +126,13 @@ test("a checked line is left alone, and long tables can be listed", () => {
   writeFileSync(join(d, "a.py"), "m = [0.8562, 0.3372, -0.1934,\n -0.8360, 1.8327, 0.0033,\n 0.0357, -0.00469, 1.0112]  # wrong-digit ok\n");
   assert.equal(run(d).status, 0);
 });
+
+test("a number that fits neither its row nor its column", () => {
+  const f = (r, c) => (Math.exp(-r / 9) * (1 + 0.2 * Math.sin(c / 2)) + 0.03 * r).toFixed(4);
+  const rows = Array.from({ length: 9 }, (_, r) => Array.from({ length: 8 }, (_, c) => f(r, c))), code = () => `[${rows.map((r) => `[${r.join(", ")}]`).join(",\n")}]`;
+  assert.deepEqual(alone(code()), []);
+  const right = rows[4][3];
+  rows[4][3] = right[0] + right[1] + (right[2] === "9" ? "1" : "9") + right.slice(3);
+  const found = alone(code());
+  assert.deepEqual(found.map((x) => [x.line, x.written, x.right, x.how]), [[5, rows[4][3], right, "it fits neither its row nor its column"]]);
+});

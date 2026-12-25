@@ -1,6 +1,6 @@
 {
   "name": "wrong-digit",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Finds wrong digits in the number tables in your code",
   "type": "module",
   "bin": { "wrong-digit": "bin/wrong-digit.mjs" },

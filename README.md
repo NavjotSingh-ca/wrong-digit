@@ -23,6 +23,7 @@ It does not know your numbers. It knows how tables behave.
 | Check | What it looks for |
 |---|---|
 | Smooth | Numbers that grow evenly have a sudden jump, and one changed digit would remove it |
+| Rows and columns | A number fits neither its row nor its column, and both say the same number belongs there |
 | Sums | Weights, filters and color tables: every row adds up to 1, 0, 2 or the square root of 2, and one row does not |
 | Mirrored | A list reads the same from both ends, except in one place |
 | Famous numbers | The digits of pi are right, then one is wrong, then they are right again |

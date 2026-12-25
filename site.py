@@ -123,6 +123,7 @@ footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid 
 <p>It does not know your numbers. It knows how tables behave.</p>
 <dl class="ways">
 <dt>Smooth</dt><dd>Numbers that grow evenly have a sudden jump, and one changed digit would remove it. This found {mark("6.0477", "86.0477")} above.</dd>
+<dt>Rows and columns</dt><dd>A number fits neither its row nor its column, and both say the same number belongs there.</dd>
 <dt>Sums</dt><dd>Weights, filters and color tables have rows that add up to 1, to 0 or to the square root of 2. One row does not. This found {mark("0.00469", "0.0469")} in a color package.</dd>
 <dt>Mirrored</dt><dd>A list reads the same from both ends, except in one place.</dd>
 <dt>Famous numbers</dt><dd>The digits of pi or of the square root of 2 are right, then one is wrong, then they are right again. This found {mark("1.414135623", "1.414213562")} in a package for statistics.</dd>

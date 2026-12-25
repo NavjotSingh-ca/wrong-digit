@@ -1,7 +1,7 @@
 {
   "name": "wrong-digit",
   "description": "Finds wrong digits in number tables in your code, and shows Claude how to prove them.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": { "name": "Navjot Singh", "url": "https://github.com/NavjotSingh-ca" },
   "homepage": "https://navjotsingh-ca.github.io/wrong-digit/",
   "repository": "https://github.com/NavjotSingh-ca/wrong-digit",

@@ -18,7 +18,7 @@ const HELP = `wrong-digit: finds numbers in your code that look like a slip of t
 
   A line with "wrong-digit ok" in a comment is left alone.
 
-It looks at tables in six ways: numbers that should run smoothly, rows that should add up, mirrored lists,
+It looks at tables in seven ways: numbers that should run smoothly, in rows and in columns, rows that should add up, mirrored lists,
 famous constants, the same table twice in your code, and TABLES spots that at least 4 published packages agree on.
 
 It ends with 0 when nothing was found, 1 when something was found, and 2 when it could not check.
