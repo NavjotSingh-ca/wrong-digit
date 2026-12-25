@@ -92,7 +92,8 @@ function smooth(list, report) {
       if (near.length < 3) continue;
       const usual = Math.max(median(near), near.length > 6 ? near[Math.floor(near.length * 0.65)] / 2 : near.at(-1) / 2, (lost ? HALF(x.text.length, 0) : x.half) * 1.5);
       // the longer the table, the sooner something looks odd by chance
-      if (!(off[i] >= (n > 300 ? 80 : 60) * usual) || !Number.isFinite(off[i] / usual)) continue;
+      const jump = off[i] / usual;
+      if (!(jump >= (n > 300 ? 80 : 30)) || !Number.isFinite(jump)) continue;
       // the numbers around have to change, and by much more than the usual unevenness
       const ys = [y[i - 2], y[i - 1], y[i + 1], y[i + 2]];
       if (Math.max(...ys) - Math.min(...ys) < 6 * usual || new Set(ys).size < 4) continue;
@@ -101,10 +102,11 @@ function smooth(list, report) {
       for (const [t, why] of origins(x.text)) {
         const v = sign * Number(t.replace(/[dD]/, "e")), d = Math.abs(v - want);
         if (d <= off[i] / 3) close++;
-        if (d <= reach && (!best || d < best.d)) best = { t, why, d, v };
+        if (d <= reach && (!best || (d < best.d && !best.why.startsWith("two")))) best = { t, why, d, v };
       }
       // so many slips are possible that one of them can fit by accident
-      if (!best || (3 * close * reach) / off[i] > (near.length > 7 && off[i] > 40 * usual ? 0.6 : 0.2)) continue;
+      const side = y.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(5, i)), even = side.length > 7 && (side.every((v, j) => !j || v > side[j - 1]) || side.every((v, j) => !j || v < side[j - 1]));
+      if (!best || (3 * close * reach) / off[i] > (jump < 60 ? 1.5 : jump > 100 && even ? 3 : near.length > 7 ? 0.6 : 0.2) || (jump < 60 && !even)) continue;
       const old = y[i];
       y[i] = best.v;
       const fits = [i - 2, i - 1, i, i + 1, i + 2].every((j) => j < 2 || j > last - 2 || Math.abs(y[j] - guess(j)) <= 5 * usual);
@@ -117,7 +119,7 @@ function smooth(list, report) {
         const steps = far.slice(1).map((v, j) => Math.abs(v - far[j]) / (j === reachOut - 1 ? 2 : 1));
         if (far.length < 16 || Math.max(...steps) > 1.5 * Math.min(...steps) || steps.every((v) => v === steps[0])) continue;
       }
-      if (fits && (up || down)) report(x, best.t, best.why, "the numbers before and after it run smoothly", off[i] / usual);
+      if (fits && (up || down)) report(x, best.t, best.why, "the numbers before and after it run smoothly", jump);
     }
   }
 }

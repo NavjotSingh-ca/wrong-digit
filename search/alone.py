@@ -38,7 +38,7 @@ if __name__ == "__main__":
         results = pool.imap_unordered(one, todo)
         while True:
             try:
-                r = results.next(timeout=600)
+                r = results.next(timeout=300)
             except StopIteration:
                 break
             except multiprocessing.TimeoutError:
@@ -50,6 +50,10 @@ if __name__ == "__main__":
             count["files"] += r[3]
             if r[4]:
                 out.write(json.dumps(r) + "\n")
-    print(json.dumps(count | {"of": len(todo)}), flush=True)
-    json.dump(count | {"of": len(todo)}, open(sys.argv[4] + ".count", "w"))
-    os._exit(0)
+        # leaving here at once, because closing a pool with a stuck reader can take forever
+        out.flush()
+        count["of"] = len(todo)
+        print(json.dumps(count), flush=True)
+        with open(sys.argv[4] + ".count", "w") as f:
+            json.dump(count, f)
+        os._exit(0)
