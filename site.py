@@ -22,8 +22,11 @@ def mark(wrong, right):
 serious = ["growth", "hijri", "range", "durbin", "ralston", "maximum", "cat97", "hall", "j1", "iodine", "earth", "robertson", "rkf45", "omega", "moon"]
 order = [f for i in serious for f in finds if f["id"] == i] + [f for f in finds if f["id"] not in serious]
 
+def done(f):
+    return f'<p class="done">Confirmed and fixed by <a href="{e(f["confirmed"][1])}">{e(f["confirmed"][0])}</a></p>' if "confirmed" in f else ""
+
 def row(f):
-    return f'''<li id="{f['id']}"><div class="n">{mark(f["wrong"], f["right"])}</div><div class="t"><h3>{e(f["what"])}</h3><p>{e(f["effect"])}</p><p class="where">{e("; ".join(f["where"]))}</p></div></li>'''
+    return f'''<li id="{f['id']}"><div class="n">{mark(f["wrong"], f["right"])}</div><div class="t"><h3>{e(f["what"])}</h3><p>{e(f["effect"])}</p><p class="where">{e("; ".join(f["where"]))}</p>{done(f)}</div></li>'''
 
 page = f'''<!doctype html>
 <html lang="en">
@@ -71,6 +74,7 @@ section > p + p {{ margin-top: .7rem }}
 .finds li {{ display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: .3rem 1.6rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--rule) }}
 .finds .n {{ font-size: 1.5rem; line-height: 1.3; padding-top: .35rem }}
 .finds h3 {{ font-size: 1.2rem; line-height: 1.3 }}
+.finds .done {{ font-weight: 700 }}
 .finds .where {{ color: var(--soft); font-size: 1.02rem }}
 textarea {{ width: 100%; min-height: 11rem; padding: .8rem; border: 1px solid var(--soft); background: var(--sheet); color: var(--ink); font: 1rem/1.45 ui-monospace, Menlo, Consolas, monospace; resize: vertical; margin-top: 1rem }}
 button {{ font: inherit; font-weight: 700; padding: .5rem 1.2rem; margin: .7rem .6rem 0 0; border: 2px solid var(--ink); background: var(--ink); color: var(--sheet); cursor: pointer }}
@@ -135,7 +139,7 @@ footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid 
 
 <section>
 <h2>The list</h2>
-<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 25 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all {len(finds)}.</p>
+<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 25 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all {len(finds)}. {sum('confirmed' in f for f in finds)} have been confirmed and fixed by the projects themselves since they were reported.</p>
 <ol class="finds">
 {chr(10).join(map(row, order))}
 </ol>

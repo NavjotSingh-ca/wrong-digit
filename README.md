@@ -57,7 +57,7 @@ Then say "check the numbers in this project". Other agents can read [the guide](
 
 ## The list
 
-Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` proves every line.
+Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` proves every line. Three have been confirmed and fixed by the projects themselves since they were reported on 24 December.
 
 | Written | Right | What | Where | Effect |
 |---|---|---|---|---|
@@ -69,14 +69,14 @@ Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` pr
 | 8.83 | 8.38 | Studentized maximum modulus, 9 comparisons and 2 degrees of freedom, 5% | WRS2 1.1-7 (R, robust statistics) | With 9 comparisons and between 2 and 3 degrees of freedom, confidence intervals come out up to 5% too wide. The other 512 numbers in this table are right. |
 | 0.00469 | 0.0469 | CAT97s color adaptation | color-space 3.6.0 (npm); @grewer/color-space, a copy (npm); @omnidyon/color-utilities 1.0.4 (npm) | White no longer stays white: blue comes out 4% too strong. |
 | 1.6194 | 1.5194 | Hall-Wellner confidence bands for survival curves, 99%. Also 1.3954 instead of 1.3984, and 1.6139 instead of 1.6169 | km.ci 0.5-6 (R, medical statistics) | Bands that use this place in the table are up to 6.6% too wide. |
-| 1.1029 | 1.0129 | Size of the J1 tide over the Moon's 18.6-year cycle | tide list of the International Hydrographic Organization, 8 May 2017; @neaps/tide-predictor 0.11.0 (npm); @slackwater/engine 1.0.0-beta.16 (npm) | This tide, one of the smaller ones, comes out 8 to 11% too big. |
+| 1.1029 | 1.0129 | Size of the J1 tide over the Moon's 18.6-year cycle | tide list of the International Hydrographic Organization, 8 May 2017; @neaps/tide-predictor 0.11.0 (npm); @slackwater/engine 1.0.0-beta.16 (npm) | This tide, one of the smaller ones, comes out 8 to 11% too big. **[Confirmed and fixed by Slackwater](https://github.com/openwatersio/slackwater/issues/653)** |
 | 129.9045 | 126.9045 | Weight of iodine | bpv-chemistry-pack 0.0.6 (npm) | Every calculation with iodine is off by 2.4%. |
 | 12556.1517 | 12566.1517 | Second overtone of the Earth's year (also 12556.15 further down) | PyMeeus 0.5.12 (Python) | The Earth's place for the standard equinox J2000.0 is off by up to 54 arcseconds in the year 1900, and by less near 2000. |
 | 0.24702 | 0.24792 | Color of light at 3077 kelvin in Robertson's table. The slip comes from a color science handbook | Little CMS (cmswtpnt.c), and copies in lcms2-sys (Rust), python-lcms2 and pylibjpeg-openjpeg (Python) | A color temperature near 3100 K comes out up to 23 K wrong. |
 | 4101 | 4104 | Runge-Kutta-Fehlberg method. The 2564 next to it should be 2565 | au 0.10.0 (Rust, control systems) | Every step goes 0.06% too far. |
 | 0.1017438 | 0.0107438 | Moon's mean anomaly at new and full moon | Swiss Ephemeris (swecl.c, three places), and 12 packages that contain it | Off by 0.09 degrees one century from 2000 and by 9 degrees ten centuries away. The formula belongs to the eclipse search. I did not measure what is left in its results. |
-| 0.000002734510407 | 0.00002734510407 | Bessel function J0 | leto-ops 0.57.1 (Rust) | Results near x = 8 are off by 0.000004 instead of less than 0.0000001. |
-| 0.00002457520174 | 0.000002457520174 | Bessel function J1 | leto-ops 0.57.1 (Rust) | Results near x = 8 are off by 0.000005 instead of less than 0.0000001. |
+| 0.000002734510407 | 0.00002734510407 | Bessel function J0 | leto-ops 0.57.1 (Rust) | Results near x = 8 are off by 0.000004 instead of less than 0.0000001. **[Confirmed and fixed by Leto](https://github.com/ryancinsight/leto/issues/600)** |
+| 0.00002457520174 | 0.000002457520174 | Bessel function J1 | leto-ops 0.57.1 (Rust) | Results near x = 8 are off by 0.000005 instead of less than 0.0000001. **[Confirmed and fixed by Leto](https://github.com/ryancinsight/leto/issues/600)** |
 | 96160 | 92160 | Student's t-distribution, last term of a series | digifi 3.0.16 (Rust, finance) | The last term is 4% too small. The term before it has other mistakes, which matter more. |
 | 0.004881503682 | 0.004281503682 | Daubechies wavelet with 9 vanishing moments | Rwave 2.6-5 (R) | The filter's numbers no longer add up to the square root of 2, so a signal is not rebuilt exactly. |
 | 0.129766967567 | 0.129766867567 | Daubechies wavelet with 6 vanishing moments | Rwave 2.6-5 (R) | An error of 0.0000001. |
