@@ -16,6 +16,8 @@ const HELP = `wrong-digit: finds numbers in your code that look like a slip of t
   --json     the answer as JSON
   --tests    also look in test folders and minified files
 
+  A line with "wrong-digit ok" in a comment is left alone.
+
 It looks at tables in six ways: numbers that should run smoothly, rows that should add up, mirrored lists,
 famous constants, the same table twice in your code, and TABLES spots that at least 4 published packages agree on.
 
@@ -38,6 +40,9 @@ function* files(path, tests, top = true) {
   }
 }
 
+/** Lines that somebody has checked: "wrong-digit ok" */
+const okay = (code) => new Set(code.includes("wrong-digit ok") ? code.split("\n").flatMap((l, i) => (l.includes("wrong-digit ok") ? [i + 1] : [])) : []);
+
 const say = (x) => x.proven ? `should be ${x.right}. Proven wrong before: ${x.how}` : x.right ? `should probably be ${x.right} (${x.why}): ${x.how}` : `${x.how}`;
 
 function main(args) {
@@ -55,16 +60,17 @@ function main(args) {
         for (const t of found) if (t.filter((x) => x.digits > 3 && !x.whole).length > 5) all.push({ file, line: t[0].line, to: t.at(-1).line, numbers: t.length, starts: t.slice(0, 4).map((x) => (x.sign < 0 ? "-" : "") + x.text).join(", ") });
         continue;
       }
-      known.push({ file, found: found.filter((t) => t.length > 4) });
-      const seen = new Map();
+      known.push({ file, fine: okay(code), found: found.filter((t) => t.length > 4) });
+      const seen = new Map(), fine = okay(code);
       for (const x of [...check(code), ...alone(code, found)]) {
+        if (fine.has(x.line)) continue;
         const k = `${x.line} ${x.written}`, old = seen.get(k);
         if (!old || (!old.proven && old.packages && !x.packages && x.right === old.right)) seen.set(k, { file, ...x });
       }
       all.push(...seen.values());
     }
     const done = new Set(all.map((x) => `${x.file} ${x.line} ${x.written}`));
-    if (!only) all.push(...twice(known).filter((x) => !done.has(`${x.file} ${x.line} ${x.written}`)));
+    if (!only) all.push(...twice(known).filter((x) => !done.has(`${x.file} ${x.line} ${x.written}`) && !known.find((k) => k.file === x.file).fine.has(x.line)));
   } catch (e) {
     console.error(`wrong-digit: ${e.message}`);
     return void (process.exitCode = 2);

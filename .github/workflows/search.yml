@@ -23,7 +23,7 @@ jobs:
       - run: timeout 80m python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 24 alone-${{ matrix.part }}.jsonl || true
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl", retention-days: 14 }
+        with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl*", retention-days: 14 }
   collect:
     needs: alone
     if: ${{ !cancelled() }}
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { pattern: "alone-*", path: parts }
       - run: |
-          mkdir out && find parts -name '*.jsonl' | xargs cat > out/alone.jsonl && wc out/alone.jsonl && cd out
+          mkdir out && find parts -name '*.jsonl' | xargs cat > out/alone.jsonl && find parts -name '*.count' | xargs -I{} sh -c 'cat {}; echo' > out/count.jsonl && wc out/alone.jsonl && cd out
           git init -q -b results-alone && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "What the tool finds without comparing"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results-alone

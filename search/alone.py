@@ -50,5 +50,6 @@ if __name__ == "__main__":
             count["files"] += r[3]
             if r[4]:
                 out.write(json.dumps(r) + "\n")
-    print(json.dumps(count | {"of": len(todo)}))
+    print(json.dumps(count | {"of": len(todo)}), flush=True)
+    json.dump(count | {"of": len(todo)}, open(sys.argv[4] + ".count", "w"))
     os._exit(0)

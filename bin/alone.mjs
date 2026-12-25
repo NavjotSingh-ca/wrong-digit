@@ -115,7 +115,7 @@ function smooth(list, report) {
       if (x.whole && !lost) {
         // dates and sizes go up in even steps, character codes do not
         const steps = far.slice(1).map((v, j) => Math.abs(v - far[j]) / (j === reachOut - 1 ? 2 : 1));
-        if (far.length < 16 || Math.max(...steps) > 3 * Math.min(...steps)) continue;
+        if (far.length < 16 || Math.max(...steps) > 1.5 * Math.min(...steps) || steps.every((v) => v === steps[0])) continue;
       }
       if (fits && (up || down)) report(x, best.t, best.why, "the numbers before and after it run smoothly", off[i] / usual);
     }
@@ -176,9 +176,9 @@ function sums(list, report) {
         }
         // several rows fit exactly and this one misses by a slip, but any of its numbers could be the one
         const exact = [...away].filter(([o, d]) => o !== r && o.length > 2 && Math.abs(total(o) - goal) <= slack(o) && d < 1).length;
-        if (here.length && exact > 3 && exact >= set.length / 2 && gap > 50 * slack(r) && gap < 0.01 * size) odd = [name, exact];
+        if (here.length && r.length > 4 && exact > 3 && exact >= set.length / 2 && gap > 50 * slack(r) && gap < 0.01 * size) odd = [name, exact];
         const luck = (tried * room) / (0.75 * gap); // how often some slip would fit by accident
-        if (here.length && gap < size && (friends ? friends >= others.length / 2 : goal && r.length > 5) && luck < (friends > 1 ? (friends === set.length - 1 ? 0.15 : 0.05) : friends ? 0.005 : 1e-6)) found.push(...here.map((h) => [...h, name, friends, luck]));
+        if (here.length && gap < size && (friends ? friends >= others.length / 2 : goal && r.length > 5 && gap < 0.1 * size) && luck < (friends > 1 ? (friends === set.length - 1 ? 0.15 : 0.05) : friends ? 0.005 : 1e-6)) found.push(...here.map((h) => [...h, name, friends, luck]));
       }
       const texts = new Set(found.map((f) => f[0]));
       if (found.length && texts.size < 3) {
