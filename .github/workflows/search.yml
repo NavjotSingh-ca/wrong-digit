@@ -1,32 +1,9 @@
-name: Search
+name: Collect
 on:
   push:
-    branches: [search]
-permissions:
-  contents: read
-  actions: read
+    branches: [collect]
 jobs:
-  alone:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      max-parallel: 18
-      matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 24 }
-      - uses: actions/download-artifact@v5
-        with: { name: names, run-id: 51504571423, github-token: "${{ github.token }}" }
-      - run: timeout 80m python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 24 alone-${{ matrix.part }}.jsonl || true
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl", retention-days: 14 }
   collect:
-    needs: alone
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -34,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { pattern: "alone-*", path: parts }
+        with: { pattern: "alone-*", path: parts, run-id: 51816198749, github-token: "${{ github.token }}" }
       - run: |
-          mkdir out && find parts -name '*.jsonl' | xargs cat > out/alone.jsonl && wc out/alone.jsonl && cd out
+          mkdir out && find parts -name '*.jsonl' | tee /dev/stderr | xargs cat > out/alone.jsonl && wc out/alone.jsonl && cd out
           git init -q -b results-alone && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "What the tool finds without comparing"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results-alone
