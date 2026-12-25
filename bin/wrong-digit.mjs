@@ -1,46 +1,70 @@
 #!/usr/bin/env node
-// Compares the number tables in your code with the same tables in many published packages. Needs nothing but Node 18. Sends nothing.
+// Finds numbers in tables that look like a slip of the hand. Needs nothing but Node 18. Sends nothing.
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { alone, lists, twice } from "./alone.mjs";
 import { checker } from "./core.mjs";
 
 const at = (f) => new URL(`../${f}`, import.meta.url);
 const HELP = `wrong-digit: finds numbers in your code that look like a slip of the hand
 
-  wrong-digit PATH...          check files and folders
-  wrong-digit --json PATH...   the same, as JSON
-  wrong-digit list             the wrong digits found in published software so far
+  wrong-digit PATH...            check files and folders
+  wrong-digit tables PATH...     list the long tables, for a person or an AI to prove one by one
+  wrong-digit list               the wrong digits found in published software so far
+
+  --json     the answer as JSON
+  --tests    also look in test folders and minified files
+
+It looks at tables in six ways: numbers that should run smoothly, rows that should add up, mirrored lists,
+famous constants, the same table twice in your code, and TABLES spots that at least 4 published packages agree on.
 
 It ends with 0 when nothing was found, 1 when something was found, and 2 when it could not check.
-It knows ${"TABLES"} spots in tables that at least 4 published packages agree on. No finding does not mean that all numbers are right.`;
+Finding nothing does not mean that all numbers are right: most numbers can't be checked this way.`;
 const CODE = new Set(".js .mjs .cjs .jsx .ts .tsx .mts .py .pyx .pxd .pxi .c .h .cc .cpp .cxx .hpp .hh .f .f90 .f77 .for .f95 .rs .go .java .r .jl .cu .cl .glsl .m .inc .kt .swift .cs .php .rb .lua .dart .zig .scala".split(" "));
 
 const proven = JSON.parse(readFileSync(at("data/proven.json"), "utf8"));
 const { check, count } = checker(readFileSync(at("data/tables.bin")), proven);
 
-function* files(path) {
+const TESTS = /^(tests?|__tests__|specs?|testdata|fixtures?|benchmarks?)$|^test_|[._-](test|spec)\.|\.min\./i;
+
+function* files(path, tests, top = true) {
   if (!statSync(path).isDirectory()) return void (yield path);
   for (const e of readdirSync(path, { withFileTypes: true })) {
-    if (["node_modules", ".git", ".venv", "venv", "__pycache__", "target"].includes(e.name) || e.isSymbolicLink()) continue;
+    if (["node_modules", ".git", ".venv", "venv", "__pycache__", "target"].includes(e.name) || e.isSymbolicLink() || (!tests && TESTS.test(e.name))) continue;
     const p = join(path, e.name);
-    if (e.isDirectory()) yield* files(p);
+    if (e.isDirectory()) yield* files(p, tests, false);
     else if (e.isFile() && CODE.has(extname(e.name).toLowerCase()) && statSync(p).size < 5e6) yield p;
   }
 }
 
+const say = (x) => x.proven ? `should be ${x.right}. Proven wrong before: ${x.how}` : x.right ? `should probably be ${x.right} (${x.why}): ${x.how}` : `${x.how}`;
+
 function main(args) {
-  const json = args.includes("--json"), paths = args.filter((a) => a !== "--json");
-  if (paths[0] === "--version") return console.log(JSON.parse(readFileSync(at("package.json"), "utf8")).version);
-  if (!paths.length || ["help", "-h", "--help"].includes(paths[0])) return console.log(HELP.replace("TABLES", count.toLocaleString("en-US")));
-  if (paths[0] === "list") return console.log(json ? JSON.stringify(proven, null, 1) : proven.map((p) => `${p.wrong} should be ${p.right}: ${p.what}\n  in ${p.where.join(", ")}`).join("\n"));
-  const all = [];
+  const flag = (f) => args.includes(f), json = flag("--json"), rest = args.filter((a) => !["--json", "--tests"].includes(a));
+  if (rest[0] === "--version") return console.log(JSON.parse(readFileSync(at("package.json"), "utf8")).version);
+  if (!rest.length || ["help", "-h", "--help"].includes(rest[0])) return console.log(HELP.replace("TABLES", count.toLocaleString("en-US")));
+  if (rest[0] === "list") return console.log(json ? JSON.stringify(proven, null, 1) : proven.map((p) => `${p.wrong} should be ${p.right}: ${p.what}\n  in ${p.where.join("; ")}`).join("\n"));
+  const only = rest[0] === "tables", paths = only ? rest.slice(1) : rest, all = [], known = [];
   let read = 0;
   try {
-    for (const p of paths) for (const f of files(p)) {
+    for (const p of paths) for (const file of files(p, flag("--tests"))) {
       read++;
-      all.push(...check(readFileSync(f, "latin1")).map((x) => ({ file: f, ...x })));
+      const code = readFileSync(file, "latin1"), found = lists(code);
+      if (only) {
+        for (const t of found) if (t.filter((x) => x.digits > 3 && !x.whole).length > 5) all.push({ file, line: t[0].line, to: t.at(-1).line, numbers: t.length, starts: t.slice(0, 4).map((x) => (x.sign < 0 ? "-" : "") + x.text).join(", ") });
+        continue;
+      }
+      known.push({ file, found: found.filter((t) => t.length > 4) });
+      const seen = new Map();
+      for (const x of [...check(code), ...alone(code, found)]) {
+        const k = `${x.line} ${x.written}`, old = seen.get(k);
+        if (!old || (!old.proven && old.packages && !x.packages && x.right === old.right)) seen.set(k, { file, ...x });
+      }
+      all.push(...seen.values());
     }
+    const done = new Set(all.map((x) => `${x.file} ${x.line} ${x.written}`));
+    if (!only) all.push(...twice(known).filter((x) => !done.has(`${x.file} ${x.line} ${x.written}`)));
   } catch (e) {
     console.error(`wrong-digit: ${e.message}`);
     return void (process.exitCode = 2);
@@ -49,9 +73,10 @@ function main(args) {
     console.error("wrong-digit: no code files here");
     return void (process.exitCode = 2);
   }
+  if (only) return console.log(json ? JSON.stringify(all, null, 1) : all.map((t) => `${t.file}:${t.line}-${t.to}  ${t.numbers} numbers: ${t.starts}…`).join("\n") || "No tables here.");
   if (all.length) process.exitCode = 1;
-  if (json) return console.log(JSON.stringify(all, null, 1));
-  for (const x of all) console.log(`${x.file}:${x.line}  ${x.written} should ${x.proven ? `be ${x.right}. Proven wrong: ${x.why}` : `probably be ${x.right} (${x.why}; ${x.packages === 255 ? "over 254" : x.packages} packages have that number in this table)`}`);
-  console.log(all.length ? `\n${all.length} to look at in ${read} files. Check each one: it can also be another version of the table.` : `Nothing found in ${read} files.`);
+  if (json) return console.log(JSON.stringify(all.map(({ score, ...x }) => x), null, 1));
+  for (const x of all) console.log(`${x.file}:${x.line}  ${x.written} ${say(x)}`);
+  console.log(all.length ? `\n${all.length} to look at in ${read} files. This is a hint, not a proof: it can also be another version of the table.` : `Nothing found in ${read} files.`);
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

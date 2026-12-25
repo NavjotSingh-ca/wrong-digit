@@ -20,8 +20,9 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/download-artifact@v5
         with: { name: names, run-id: 51504571423, github-token: "${{ github.token }}" }
-      - run: python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 24 alone-${{ matrix.part }}.jsonl
+      - run: timeout 80m python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 24 alone-${{ matrix.part }}.jsonl || true
       - uses: actions/upload-artifact@v5
+        if: always()
         with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl", retention-days: 14 }
   collect:
     needs: alone

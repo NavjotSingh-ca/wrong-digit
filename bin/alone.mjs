@@ -18,7 +18,7 @@ function listed(code) {
 /** Lists of numbers with nothing but commas, brackets and line ends between them. */
 export function lists(code) {
   // comments become spaces, so that line numbers and places stay the same
-  const clean = code.replace(COMMENT, (c) => c.replace(/[^\n]/g, " "));
+  const clean = code.replace(/("""|''')(?=[\s\S]*?\1)[\s\S]*?\1/g, (c) => (/>>>|sage:|\.\. /.test(c) ? c.replace(/[^\n]/g, " ") : c)).replace(COMMENT, (c) => c.replace(/[^\n]/g, " "));
   const out = [];
   let list = null, line = 1, seen = 0, end = 0;
   const flat = listed(clean);
@@ -57,6 +57,8 @@ export function lists(code) {
 export function origins(text) {
   const [, body, tail = ""] = text.match(/^([\d.]+)(.*)$/), out = new Map(), add = (t, why) => t !== body && /\d/.test(t) && !/^0\d/.test(t) && Number(t) && !out.has(t + tail) && out.set(t + tail, why);
   for (let i = 0; i < body.length - 1; i++) if (body[i] !== body[i + 1] && body[i] !== "." && body[i + 1] !== ".") add(body.slice(0, i) + body[i + 1] + body[i] + body.slice(i + 2), "two digits swapped");
+  for (let i = 0; i < body.length - 2; i++) if (body[i] !== body[i + 2] && body[i] !== "." && body[i + 2] !== ".") add(body.slice(0, i) + body[i + 2] + body[i + 1] + body[i] + body.slice(i + 3), "two digits swapped");
+  if (!body.includes(".")) add(`0.${body}`, "0. missing");
   for (let i = 0; i < body.length; i++) if (body[i] !== ".") for (let c = 0; c < 10; c++) add(body.slice(0, i) + c + body.slice(i + 1), "one digit");
   for (let i = 0; i <= body.length; i++) for (let c = 0; c < 10; c++) add(body.slice(0, i) + c + body.slice(i), "digit missing");
   for (let i = 0; i < body.length; i++) if (body[i] !== ".") add(body.slice(0, i) + body.slice(i + 1), "digit added");
@@ -81,14 +83,16 @@ function smooth(list, report) {
     const off = y.map((v, i) => (i < 2 || i > last - 2 ? NaN : Math.abs(v - guess(i))));
     for (let i = 2; i <= last - 2; i++) {
       const x = at[i];
-      if (x.exact < (x.whole ? 5 : 3) || x.under || !(off[i] > 12 * x.half)) continue;
+      const lost = x.whole && at.slice(i - 2, i + 3).every((o) => o === x || !o.whole);
+      if (x.exact < (x.whole && !lost ? 5 : 3) || x.digits > 25 || x.under || !(off[i] > 12 * x.half)) continue;
       if (off[i] < off[i - 1] || off[i] < off[i + 1]) continue;
       if ((off[i - 4] * 12 > off[i]) + (off[i - 3] * 12 > off[i]) + (off[i + 3] * 12 > off[i]) + (off[i + 4] * 12 > off[i]) > 2) continue;
       const near = [];
       for (let j = Math.max(2, i - 10); j <= Math.min(last - 2, i + 10); j++) if (Math.abs(j - i) > 2) near.push(off[j]);
       if (near.length < 3) continue;
-      const usual = Math.max(median(near), near.length > 6 ? near[Math.floor(near.length * 0.65)] / 2 : near.at(-1) / 2, x.half * 1.5);
-      if (!(off[i] >= 12 * usual) || !Number.isFinite(off[i] / usual)) continue;
+      const usual = Math.max(median(near), near.length > 6 ? near[Math.floor(near.length * 0.65)] / 2 : near.at(-1) / 2, (lost ? HALF(x.text.length, 0) : x.half) * 1.5);
+      // the longer the table, the sooner something looks odd by chance
+      if (!(off[i] >= (n > 300 ? 80 : 60) * usual) || !Number.isFinite(off[i] / usual)) continue;
       // the numbers around have to change, and by much more than the usual unevenness
       const ys = [y[i - 2], y[i - 1], y[i + 1], y[i + 2]];
       if (Math.max(...ys) - Math.min(...ys) < 6 * usual || new Set(ys).size < 4) continue;
@@ -106,11 +110,19 @@ function smooth(list, report) {
       const fits = [i - 2, i - 1, i, i + 1, i + 2].every((j) => j < 2 || j > last - 2 || Math.abs(y[j] - guess(j)) <= 5 * usual);
       const part = y.slice(Math.max(0, i - 3), i + 4), up = part.every((v, j) => !j || v > part[j - 1]), down = part.every((v, j) => !j || v < part[j - 1]);
       y[i] = old;
+      const reachOut = x.whole && !lost ? 8 : 5, far = y.slice(Math.max(0, i - reachOut), i + reachOut + 1).filter((_, j) => j !== Math.min(reachOut, i));
+      if ((n > 1000 || step > 1) && !(far.every((v, j) => !j || v > far[j - 1]) || far.every((v, j) => !j || v < far[j - 1]))) continue;
+      if (x.whole && !lost) {
+        // dates and sizes go up in even steps, character codes do not
+        const steps = far.slice(1).map((v, j) => Math.abs(v - far[j]) / (j === reachOut - 1 ? 2 : 1));
+        if (far.length < 16 || Math.max(...steps) > 3 * Math.min(...steps)) continue;
+      }
       if (fits && (up || down)) report(x, best.t, best.why, "the numbers before and after it run smoothly", off[i] / usual);
     }
   }
 }
 
+const PARTS = [3, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 24, 32, 64, 128, 255, 256];
 const GOALS = [[1, "1"], [0, "0"], [2, "2"], [Math.SQRT2, "the square root of 2"]];
 
 /** Weights, filters and color matrices: a row that would add up exactly if one digit were different. */
@@ -136,15 +148,19 @@ function sums(list, report) {
       if (GOALS.some(([g]) => hits(r, g)) || Math.abs(s - Math.round(s)) <= slack(r)) continue;
       const mixed = r.some((x) => x.value < 0) && r.some((x) => x.value > 0);
       if (r.filter((x) => x.under).length > 1 && r.every((x) => x.under || x.whole)) {
-        if (r.filter((x) => x.under).length > 3 && Math.abs(s - 1) < 0.004 && Math.abs(s - 1) > 1e-9) report(r[0], null, "sum", `these fractions add up to ${+s.toFixed(7)}, probably meant to be 1`, 50, r);
+        if (r.filter((x) => x.under).length > 3 && Math.abs(s - 1) < 0.001 && Math.abs(s - 1) > 1e-9) report(r[0], null, "sum", `these fractions add up to ${+s.toFixed(7)}, probably meant to be 1`, 50, r);
         continue;
       }
       if (r.some((x) => x.under) || new Set(r.map((x) => x.text)).size < 3) continue;
+      // sevenths, 32nds and colors (255ths) add up to whole numbers all the time
+      if (PARTS.some((m) => r.every((x) => Math.abs(x.value * m - Math.round(x.value * m)) <= m * 2 * x.half + 1e-9 && x.digits > String(m).length))) continue;
+      if (r.length < 5 && r.some((a, i) => r.some((b, j) => i < j && Math.abs(a.value + b.value - 1) < 1e-9))) continue;
       const least = Math.min(...r.filter((x) => x.value).map((x) => x.digits)), size = Math.max(...r.map((x) => Math.abs(x.value)));
       if (least < 3 || slack(r) > 0.002 * size) continue;
-      const found = [];
+      const found = [], near = GOALS.map(([g]) => g).sort((a, b) => Math.abs(s - a) - Math.abs(s - b))[0];
       let odd;
       for (const [goal, name] of GOALS) {
+        if (goal !== near && Math.abs(s - near) < 0.001 * size) continue;
         if ((goal === 0 && !mixed) || (goal === Math.SQRT2 && r.length < 6)) continue;
         // published matrices are often a little off themselves: allow what the other rows show
         const others = [...away].filter(([o]) => o !== r).map(([, d]) => d);
@@ -152,7 +168,7 @@ function sums(list, report) {
         const friends = worst < 1e-6 ? others.length : [...away].filter(([o, d]) => o !== r && o.length > 2 && d <= slack(o)).length, gap = Math.abs(s - goal);
         let tried = 0;
         const here = [];
-        for (const x of r) for (const [t, why] of origins(x.text)) {
+        for (const x of r) if (x.value) for (const [t, why] of origins(x.text)) {
           const v = x.sign * Number(t.replace(/[dD]/, "e"));
           const change = Math.abs(v - x.value);
           if (change < 2 * gap && change > gap / 2) tried++;
@@ -162,7 +178,7 @@ function sums(list, report) {
         const exact = [...away].filter(([o, d]) => o !== r && o.length > 2 && Math.abs(total(o) - goal) <= slack(o) && d < 1).length;
         if (here.length && exact > 3 && exact >= set.length / 2 && gap > 50 * slack(r) && gap < 0.01 * size) odd = [name, exact];
         const luck = (tried * room) / (0.75 * gap); // how often some slip would fit by accident
-        if (here.length && gap < size && luck < (friends > 1 ? (friends === set.length - 1 ? 0.15 : 0.05) : friends ? 0.005 : 1e-6)) found.push(...here.map((h) => [...h, name, friends, luck]));
+        if (here.length && gap < size && (friends ? friends >= others.length / 2 : goal && r.length > 5) && luck < (friends > 1 ? (friends === set.length - 1 ? 0.15 : 0.05) : friends ? 0.005 : 1e-6)) found.push(...here.map((h) => [...h, name, friends, luck]));
       }
       const texts = new Set(found.map((f) => f[0]));
       if (found.length && texts.size < 3) {
@@ -192,7 +208,7 @@ function mirror(list, report) {
     }
     if (wrong.length !== 1 || same.size < 4 || same.size < r.length / 4) continue;
     const [a, b] = wrong[0];
-    if (a.digits < 4 || a.under || b.under) continue;
+    if (a.digits < 4 || a.under || b.under || Math.abs(Math.abs(a.value) - Math.abs(b.value)) < Math.max(20 * Math.max(a.half, b.half), 1e-11 * Math.abs(a.value))) continue;
     const why = [...origins(a.text)].find(([t]) => Number(t.replace(/[dD]/, "e")) === Math.abs(b.value))?.[1];
     if (why) report(b, a.text, why, `the list is mirrored, and its partner in line ${a.line} is ${a.text}. One of the two is wrong`, 60);
   }
@@ -200,22 +216,24 @@ function mirror(list, report) {
 
 /** The same table twice in one project, with one number different. */
 export function twice(all) {
-  const spots = new Map(), out = [];
-  for (const { file, found } of all) for (const list of found) for (let i = 2; i < list.length - 2; i++) {
-    const x = list[i], around = [list[i - 2], list[i - 1], list[i + 1], list[i + 2]];
-    if (x.whole || x.digits < 4 || around.filter((o) => o.digits > 3).length < 3 || new Set(around.map((o) => o.value)).size < 4) continue;
+  const spots = new Map(), pairs = new Map(), out = [];
+  for (const { file, found } of all) for (const list of found) for (let i = 3; i < list.length - 3; i++) {
+    const x = list[i], around = [list[i - 3], list[i - 2], list[i - 1], list[i + 1], list[i + 2], list[i + 3]];
+    if (x.whole || x.digits < 4 || around.filter((o) => o.digits > 3).length < 4 || new Set(around.map((o) => o.value)).size < 6) continue;
     const k = around.map((o) => o.value).join();
     if (!spots.has(k)) spots.set(k, new Map());
     const s = spots.get(k);
-    if (!s.has(x.value)) s.set(x.value, { file, x, n: 0 });
+    if (!s.has(x.value)) s.set(x.value, { file, x, list, n: 0 });
     s.get(x.value).n++;
   }
   for (const s of spots.values()) {
     if (s.size !== 2) continue;
     const [a, b] = [...s.values()].sort((p, q) => q.n - p.n);
     const p = number(a.x.text), q = number(b.x.text), why = p && q && slip(p, q);
-    if (why && a.x.value * b.x.value > 0 && Math.abs(a.x.value - b.x.value) > 4 * Math.max(a.x.half, b.x.half)) out.push({ file: b.file, line: b.x.line, written: b.x.text, right: a.x.text, why, how: `the same table in ${a.file}:${a.x.line} has ${a.x.text}. One of the two is wrong`, score: 45 });
+    if (why && a.x.value * b.x.value > 0 && Math.abs(a.x.value - b.x.value) > 25 * Math.max(a.x.half, b.x.half)) pairs.set(b.list, [...(pairs.get(b.list) ?? []), { file: b.file, line: b.x.line, written: b.x.text, right: a.x.text, why, how: `the same table in ${a.file}:${a.x.line} has ${a.x.text}. One of the two is wrong`, score: 45 }]);
   }
+  // tables that differ in many places are two versions, not one slip
+  for (const p of pairs.values()) if (p.length < 3) out.push(...p);
   return out;
 }
 
@@ -235,15 +253,16 @@ function famous(list, report) {
     for (const [name, digits] of FAMOUS) {
       const [s, place] = digits.split("e");
       if (place && Math.abs(Math.abs(x.value) / Number(`0.${digits}`) - 1) > 0.01) continue;
+      if (!place && list.length > 12) continue; // measurements, not a constant
       let k = 0;
       while (k < d.length && d[k] === s[k]) k++;
       if (k < 4 || k > 14 || k > d.length - 4 || k >= s.length) continue;
       const rest = Math.min(d.length, 16);
       const ways = [["one digit", d.slice(k + 1, rest), s.slice(k + 1)], ["two digits swapped", d[k] === s[k + 1] && d[k + 1] === s[k] ? d.slice(k + 2, rest) : "", s.slice(k + 2)], ["digit missing", d.slice(k, rest), s.slice(k + 1)], ["digit added", d.slice(k + 1, rest), s.slice(k)]];
-      const way = ways.find(([, a, b]) => a.length > 3 && b.length >= a.length - 1 && a.slice(0, -1) === b.slice(0, a.length - 1));
+      const way = ways.find(([, a, b]) => a.length > (place ? 3 : 4) && b.length >= a.length - 1 && a.slice(0, -1) === b.slice(0, a.length - 1));
       if (way) {
         const point = x.text.replace(/^0*/, "").indexOf("."), long = s.slice(0, d.length);
-        report(x, x.text.startsWith("0.") || x.text.startsWith(".") ? null : point > 0 ? `${long.slice(0, point)}.${long.slice(point)}` : long, way[0], `all other digits are those of the ${/^[\dl]|^pi|^e$|^zeta|^Eu/.test(name) ? "number " : ""}${name} (${long}…)`, 70);
+        report(x, x.text.startsWith("0.") || x.text.startsWith(".") ? null : point > 0 ? `${long.slice(0, point)}.${long.slice(point)}` : long, way[0], `all other digits are those of the ${/^[\dl]|^pi|^e$|^zeta|^Eu/.test(name) ? "number " : ""}${name} (${long}…)`, 70, null, true);
       }
     }
   }
@@ -253,9 +272,9 @@ function famous(list, report) {
 export function alone(code, found = lists(code)) {
   const best = new Map();
   for (const list of found) {
-    const report = (x, right, why, how, score, row) => {
+    const report = (x, right, why, how, score, row, famous) => {
       const old = best.get(x);
-      if (!old || old.score < score) best.set(x, { line: x.line, written: x.text, right, why, how, score, row });
+      if (!old || old.score < score) best.set(x, { line: x.line, written: x.text, right, why, how, score, famous });
     };
     famous(list, report);
     if (list.length < 3) continue;
@@ -263,6 +282,7 @@ export function alone(code, found = lists(code)) {
     sums(list, report);
     mirror(list, report);
   }
-  // one slip can disturb several rows: keep the strongest of each row
-  return [...best.values()].sort((a, b) => a.line - b.line).map(({ row, ...x }) => x);
+  // many near misses of one constant in a file are test values around it, not slips
+  const all = [...best.values()], misses = all.filter((x) => x.famous).length;
+  return all.filter((x) => !x.famous || misses < 3).sort((a, b) => a.line - b.line).map(({ famous, ...x }) => x);
 }
