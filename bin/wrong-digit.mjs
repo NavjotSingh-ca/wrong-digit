@@ -43,7 +43,7 @@ function* files(path, tests, top = true) {
 /** Lines that somebody has checked: "wrong-digit ok" */
 const okay = (code) => new Set(code.includes("wrong-digit ok") ? code.split("\n").flatMap((l, i) => (l.includes("wrong-digit ok") ? [i + 1] : [])) : []);
 
-const say = (x) => x.proven ? `should be ${x.right}. Proven wrong before: ${x.how}` : x.right ? `should probably be ${x.right} (${x.why}): ${x.how}` : `${x.how}`;
+const say = (x) => x.proven ? `should be ${x.right}. Proven wrong before: ${x.how}` : x.right ? `should probably be ${x.right} (${x.why}): ${x.how}` : `may be wrong: ${x.how}`;
 
 function main(args) {
   const flag = (f) => args.includes(f), json = flag("--json"), rest = args.filter((a) => !["--json", "--tests"].includes(a));

@@ -53,8 +53,11 @@ export function lists(code) {
   return out;
 }
 
+const seen = new Map();
 /** Everything a slip of the hand could have started from: [text, what happened] */
 export function origins(text) {
+  if (seen.has(text)) return seen.get(text);
+  if (seen.size > 500) seen.clear();
   const [, body, tail = ""] = text.match(/^([\d.]+)(.*)$/), out = new Map(), add = (t, why) => t !== body && /\d/.test(t) && !/^0\d/.test(t) && Number(t) && !out.has(t + tail) && out.set(t + tail, why);
   for (let i = 0; i < body.length - 1; i++) if (body[i] !== body[i + 1] && body[i] !== "." && body[i + 1] !== ".") add(body.slice(0, i) + body[i + 1] + body[i] + body.slice(i + 2), "two digits swapped");
   for (let i = 0; i < body.length - 2; i++) if (body[i] !== body[i + 2] && body[i] !== "." && body[i + 2] !== ".") add(body.slice(0, i) + body[i + 2] + body[i + 1] + body[i] + body.slice(i + 3), "two digits swapped");
@@ -67,6 +70,7 @@ export function origins(text) {
     if (b) add(`${a}${b[0]}.${b.slice(1)}`, "decimal point moved");
     add(`${a.slice(0, -1) || 0}.${a.at(-1) ?? 0}${b}`, "decimal point moved");
   }
+  seen.set(text, out);
   return out;
 }
 const median = (x) => x.sort((a, b) => a - b)[x.length >> 1];
@@ -124,6 +128,39 @@ function smooth(list, report) {
   }
 }
 
+/** Tables with rows and columns: a wrong number breaks the pattern in both directions by the same amount. */
+function grid(list, report) {
+  const rows = [[]], brackets = list.some((x) => x.row === true);
+  for (const x of list) {
+    if (rows.at(-1).length && x.row && (x.row !== "line" || !brackets)) rows.push([]);
+    rows.at(-1).push(x);
+  }
+  const wide = rows[0].length;
+  if (rows.length < 7 || wide < 5 || wide > 200 || list.length > 20000 || rows.some((r) => r.length !== wide)) return;
+  const at = (r, c) => rows[r]?.[c]?.value ?? NaN;
+  const across = (r, c) => at(r, c) - (4 * (at(r, c - 1) + at(r, c + 1)) - at(r, c - 2) - at(r, c + 2)) / 6;
+  const down = (r, c) => at(r, c) - (4 * (at(r - 1, c) + at(r + 1, c)) - at(r - 2, c) - at(r + 2, c)) / 6;
+  const usual = (f, spots, half) => {
+    const v = spots.map(([r, c]) => Math.abs(f(r, c))).filter((x) => !Number.isNaN(x));
+    return v.length < 3 ? NaN : Math.max(median(v), half * 1.5);
+  };
+  for (let r = 2; r < rows.length - 2; r++) for (let c = 2; c < wide - 2; c++) {
+    const x = rows[r][c], a = across(r, c), d = down(r, c);
+    if (x.exact < 3 || x.whole || x.under || !(Math.abs(a) > 8 * x.half) || !(Math.abs(d) > 8 * x.half) || a * d < 0) continue;
+    const ua = usual(across, [-3, -2, -1, 1, 2, 3].map((k) => [r + k, c]), x.half), ud = usual(down, [-4, -3, 3, 4, -2, 2].map((k) => [r, c + k]), x.half);
+    const ja = Math.abs(a) / ua, jd = Math.abs(d) / ud, close = Math.max(ua, ud) * 3;
+    if (!(Math.min(ja, jd) >= 8) || !(Math.max(ja, jd) >= 20) || Math.abs(a - d) > close) continue;
+    const want = x.value - (ua < ud ? a : d), reach = 3 * Math.min(ua, ud);
+    let best, near = 0;
+    for (const [t, why] of origins(x.text)) {
+      const v = x.sign * Number(t.replace(/[dD]/, "e")), off = Math.abs(v - want);
+      if (off <= Math.abs(d) / 3) near++;
+      if (off <= reach && (!best || (off < best.off && !best.why.startsWith("two")))) best = { t, why, off };
+    }
+    if (best && (3 * near * reach) / Math.abs(d) < 3) report(x, best.t, best.why, "it fits neither its row nor its column", Math.min(ja, jd));
+  }
+}
+
 const PARTS = [3, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 24, 32, 64, 128, 255, 256];
 const GOALS = [[1, "1"], [0, "0"], [2, "2"], [Math.SQRT2, "the square root of 2"]];
 
@@ -168,6 +205,7 @@ function sums(list, report) {
         const others = [...away].filter(([o]) => o !== r).map(([, d]) => d);
         const worst = others.length > 1 ? Math.max(...others) : Infinity, room = worst < 1e-6 ? Math.max(slack(r), 8 * worst) : slack(r);
         const friends = worst < 1e-6 ? others.length : [...away].filter(([o, d]) => o !== r && o.length > 2 && d <= slack(o)).length, gap = Math.abs(s - goal);
+        if (gap >= size) continue;
         let tried = 0;
         const here = [];
         for (const x of r) if (x.value) for (const [t, why] of origins(x.text)) {
@@ -281,6 +319,7 @@ export function alone(code, found = lists(code)) {
     famous(list, report);
     if (list.length < 3) continue;
     smooth(list, report);
+    grid(list, report);
     sums(list, report);
     mirror(list, report);
   }
