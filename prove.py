@@ -3,9 +3,10 @@
 A check calculates something that has to be true (the weights of a method add up to 1, white stays white, a table is smooth).
 It passes only if the right number fits and the wrong number does not."""
 import json
+import math
 import os
 
-from mpmath import acos, besselj, betainc, cos, erfinv, findroot, gammainc, loggamma, log, matrix, mp, mpf, pi, quad, sin, sqrt, tan
+from mpmath import acos, besselj, betainc, cos, erf, erfinv, exp, findroot, gammainc, loggamma, log, matrix, mp, mpf, pi, quad, sin, sqrt, tan
 
 mp.dps = 30
 N = lambda text: [mpf(x) for x in text.split()]
@@ -139,6 +140,58 @@ def _(x):
 def _(x):
     k, q = tan(pi * mpf("1681.974450955533") / 48000), mpf("0.7071752369554196")
     return x + 2 * (k * k - 1) / (1 + k / q + k * k)
+
+@check("hijri", "a month has 29 or 30 days", "0.6")
+def _(x):
+    return max(abs(x - 58788 - mpf("29.5")), abs(58847 - x - mpf("29.5")))
+
+@check("durbin", "fits between the lines before and after it", "0.0005")
+def _(x):
+    return x - between(N("37 38 40 42"), N("0.18003 0.17796 0.17402 0.17034"), 39)
+
+@check("cat97", "gray has no color", "1e-9")
+def _(x):
+    return mpf("0.0357") - x + mpf("1.0112") - 1
+
+@check("hall", "fits between the numbers before and after it", "0.0005")
+def _(x):
+    return x - between(N("1 2 4 5"), N("1.5129 1.5167 1.5213 1.5225"), 3)
+
+@check("nair", "fits between the numbers before and after it", "0.0005")
+def _(x):
+    return x - between(N("1 2 4 5"), N("2.7558 2.7706 2.7998 2.8145"), 3)
+
+@check("root2", "its square is 2", "1e-15")
+def _(x):
+    return x * x - 2
+
+@check("omega", "fits between the numbers before and after it", "0.0005")
+def _(x):
+    return x - between(N("0.25 0.5 1 1.5"), N("0.72 0.7204 0.7221 0.725"), mpf("0.75"))
+
+@check("daub5", "the numbers of the filter add up to the square root of 2", "1e-9")
+def _(x):
+    return sum(N(".160102397974 .603829269797 .724308528438 -.242294887066 -.032244869585 .077571493840 -.006241490213 -.012580751999 .003335725285")) + x - sqrt(2)
+
+@check("chi13", "10% of the distribution lies above it", "0.0001")
+def _(x):
+    return gammainc(mpf(13) / 2, x / 2, regularized=True) - mpf("0.1")
+
+@check("range", "the spread of the range of 12 normal numbers, calculated", "0.0006")
+def _(x):
+    h = 1 / 64
+    p = [math.erfc(-i * h / math.sqrt(2)) / 2 for i in range(-512, 513)]
+    d2 = h * sum(1 - b**12 - (1 - b) ** 12 for b in p)
+    square = 2 * h * h * sum((1 - b**12 - (1 - a) ** 12 + (b - a) ** 12) / (1 + (i == j)) for j, b in enumerate(p) for i, a in enumerate(p[: j + 1]))
+    return x - sqrt(square - d2**2)
+
+@check("maximum", "95% of the distribution lies below it, calculated", "0.0005")
+def _(x):
+    return quad(lambda s: 2 * s * exp(-s * s) * erf(x * s / sqrt(2)) ** 9, [0, 1, 3, 9]) - mpf("0.95")
+
+@check("smirnov", "Kolmogorov's formula at 0.62", "5e-7")
+def _(x):
+    return x - 2 * sum((-1) ** (k - 1) * exp(-2 * (k * mpf("0.62")) ** 2) for k in range(1, 40))
 
 if __name__ == "__main__":
     finds = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "proven.json")))

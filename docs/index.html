@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrong Digit: mistakes in the numbers that software copies</title>
-<meta name="description" content="24 wrong digits in published software and one international tide list, each proven by calculation. And a tool that checks your own code.">
+<meta name="description" content="36 wrong digits in published software and one international tide list, each proven by calculation. And a tool that checks your own code.">
 <meta property="og:title" content="Wrong Digit">
-<meta property="og:description" content="24 wrong digits in published software, each proven by calculation. Check your own code too.">
+<meta property="og:description" content="36 wrong digits in published software, each proven by calculation. Check your own code too.">
 <meta property="og:image" content="https://navjotsingh-ca.github.io/wrong-digit/share.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e6ede8'/%3E%3Ctext x='16' y='25' font-size='26' text-anchor='middle' font-family='serif' fill='%2316231d'%3E6%3C/text%3E%3Cpath d='M5 26 27 7' stroke='%23c2182b' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -50,6 +50,9 @@ button { font: inherit; font-weight: 700; padding: .5rem 1.2rem; margin: .7rem .
 button.second { background: none; color: var(--ink) }
 #out { margin-top: 1rem; min-height: 1.6rem }
 #out p { padding: .5rem 0 }
+.ways { margin: 1rem 0 0; max-width: 46rem }
+.ways dt { font-weight: 700; margin-top: 1rem }
+.ways dd { margin: 0; line-height: 1.75 }
 pre { background: var(--sheet); border-left: 3px solid var(--ink); padding: .8rem 1rem; overflow-x: auto; font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; margin: .9rem 0 }
 footer { padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid var(--rule) }
 @media (max-width: 40rem) { .table ol { grid-template-columns: 1fr; gap: .9rem } .table li { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline } .table li span.m { width: 6.5rem } .finds li { grid-template-columns: 1fr } header { padding-top: 2rem } }
@@ -70,20 +73,57 @@ footer { padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid v
 <p>Average length of boys in cm, as it stands in fdapace 0.6.0, a package for statistics in R.</p>
 </div>
 <p class="lead">Software is full of long tables that somebody typed or copied: tides, planets, colors, growth charts. When a digit is wrong, nothing crashes. The answers are just wrong.</p>
-<p class="lead">This project read the numbers in 132,000 published packages, looked for tables that disagree, and proved by calculation which side is right. It found 24 mistakes. Most are tiny. Some are not.</p>
+<p class="lead">Wrong Digit is a tool that points to such numbers and says why they look wrong. Run on 132,000 published packages, it led to 36 mistakes, each proven by calculation. Most are tiny. Some are not.</p>
+<pre><code>npx github:NavjotSingh-ca/wrong-digit src/</code></pre>
 </header>
+
+<section id="check">
+<h2>Check your code</h2>
+<p>Paste code with a table of numbers. Nothing leaves this page.</p>
+<label class="hide" for="code">Code</label>
+<textarea id="code" spellcheck="false"></textarea>
+<button id="go">Check</button><button id="example" class="second">Use an example</button>
+<div id="out" role="status"></div>
+<p>For whole folders, use the command at the top. It needs Node 18 or newer, installs nothing else and sends nothing. It ends with 1 when it finds something, so it can also stand in your automatic tests.</p>
+</section>
+
+<section>
+<h2>How the tool knows</h2>
+<p>It does not know your numbers. It knows how tables behave.</p>
+<dl class="ways">
+<dt>Smooth</dt><dd>Numbers that grow evenly have a sudden jump, and one changed digit would remove it. This found <span class="num" aria-hidden="true"><span class="fix"><del class="gap"></del><ins>8</ins></span>6.0477</span><span class="hide">6.0477 should be 86.0477</span> above.</dd>
+<dt>Sums</dt><dd>Weights, filters and color tables have rows that add up to 1, to 0 or to the square root of 2. One row does not. This found <span class="num" aria-hidden="true">0.0<span class="fix"><del>0</del><ins>delete</ins></span>469</span><span class="hide">0.00469 should be 0.0469</span> in a color package.</dd>
+<dt>Mirrored</dt><dd>A list reads the same from both ends, except in one place.</dd>
+<dt>Famous numbers</dt><dd>The digits of pi or of the square root of 2 are right, then one is wrong, then they are right again. This found <span class="num" aria-hidden="true">1.414<span class="fix"><del>135623</del><ins>213562</ins></span></span><span class="hide">1.414135623 should be 1.414213562</span> in a package for statistics.</dd>
+<dt>Twice</dt><dd>The same table stands in your project two times, with one number different.</dd>
+<dt>Other packages</dt><dd>214,846 places in tables on which at least four published packages agree. Yours says something else.</dd>
+</dl>
+</section>
+
+<section>
+<h2>How good is it?</h2>
+<p>On 25 December 2026 it went through 127,960 packages, 6 million files, without comparing them with each other. It raised 68 flags. 48 were real slips, 20 were not. So a flag is a reason to look, not a proof.</p>
+<p>Finding nothing does not mean that all numbers are right. When 978 digits were changed on purpose in ten real lookup tables, it noticed half of them. In whole packages, where most numbers stand alone, it noticed one in ten (240 of 2,415). Those can only be checked by someone who knows what they are. For that, the tool lists your long tables, and a guide shows Claude or another AI how to prove each one with a calculation.</p>
+</section>
 
 <section>
 <h2>The list</h2>
-<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 24 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all 24.</p>
+<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 25 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all 36.</p>
 <ol class="finds">
 <li id="growth"><div class="n"><span class="num" aria-hidden="true"><span class="fix"><del class="gap"></del><ins>8</ins></span>6.0477</span><span class="hide">6.0477 should be 86.0477</span></div><div class="t"><h3>Average length of boys at 22 months, in cm (WHO growth standard)</h3><p>A boy of exactly average length gets a z-score of about 27 instead of 0. Ages near 22 months are off too.</p><p class="where">fdapace 0.6.0 (R)</p></div></li>
+<li id="hijri"><div class="n"><span class="num" aria-hidden="true">58<span class="fix"><del>7</del><ins>8</ins></span>17</span><span class="hide">58717 should be 58817</span></div><div class="t"><h3>First day of Rabi al-thani 1441 in the Islamic calendar of Southeast Asia, as a day count</h3><p>For 59 days, from 31 October to 28 December 2019, it gives dates such as &quot;130 Rabiul Akhir 1441&quot;.</p><p class="where">islamic-date 0.1.8 (npm)</p></div></li>
+<li id="range"><div class="n"><span class="num" aria-hidden="true"><span class="fix"><del class="gap"></del><ins>0.</ins></span>778</span><span class="hide">778 should be 0.778</span></div><div class="t"><h3>Control chart for ranges, 12 values in a group (d3)</h3><p>With 12 values per phase the limits of the chart are a thousand times too far away, so nothing is ever out of control.</p><p class="where">SSDforR 2.5 (R, social work research)</p></div></li>
+<li id="durbin"><div class="n"><span class="num" aria-hidden="true"><span class="fix"><del class="gap"></del><ins>0.</ins></span>17595</span><span class="hide">17595 should be 0.17595</span></div><div class="t"><h3>Durbin&#x27;s table for the CUSUM of squares test, 39 and 5%</h3><p>Fifteen numbers in this table lost their leading &quot;0.&quot;, and one lost a digit (0.594 instead of 0.1594). With these limits the test can never fail. The package&#x27;s own plot uses a column without mistakes.</p><p class="where">dLagM 1.1.13 (R)</p></div></li>
 <li id="ralston"><div class="n"><span class="num" aria-hidden="true">33<span class="fix"><del>5</del><ins>4</ins></span>6</span><span class="hide">3356 should be 3346</span></div><div class="t"><h3>Ralston&#x27;s method for differential equations</h3><p>Every step goes 0.17% too far, so smaller steps don&#x27;t make the answer better.</p><p class="where">mathru 0.16.2 (Rust)</p></div></li>
-<li id="rkf45"><div class="n"><span class="num" aria-hidden="true">410<span class="fix"><del>1</del><ins>4</ins></span></span><span class="hide">4101 should be 4104</span></div><div class="t"><h3>Runge-Kutta-Fehlberg method. The 2564 next to it should be 2565</h3><p>Every step goes 0.06% too far.</p><p class="where">au 0.10.0 (Rust, control systems)</p></div></li>
+<li id="maximum"><div class="n"><span class="num" aria-hidden="true">8.<span class="fix"><del>83</del><ins>38</ins></span></span><span class="hide">8.83 should be 8.38</span></div><div class="t"><h3>Studentized maximum modulus, 9 comparisons and 2 degrees of freedom, 5%</h3><p>With 9 comparisons and between 2 and 3 degrees of freedom, confidence intervals come out up to 5% too wide. The other 512 numbers in this table are right.</p><p class="where">WRS2 1.1-7 (R, robust statistics)</p></div></li>
+<li id="cat97"><div class="n"><span class="num" aria-hidden="true">0.0<span class="fix"><del>0</del><ins>delete</ins></span>469</span><span class="hide">0.00469 should be 0.0469</span></div><div class="t"><h3>CAT97s color adaptation</h3><p>White no longer stays white: blue comes out 4% too strong.</p><p class="where">color-space 3.6.0 (npm); @grewer/color-space, a copy (npm); @omnidyon/color-utilities 1.0.4 (npm)</p></div></li>
+<li id="hall"><div class="n"><span class="num" aria-hidden="true">1.<span class="fix"><del>6</del><ins>5</ins></span>194</span><span class="hide">1.6194 should be 1.5194</span></div><div class="t"><h3>Hall-Wellner confidence bands for survival curves, 99%. Also 1.3954 instead of 1.3984, and 1.6139 instead of 1.6169</h3><p>Bands that use this place in the table are up to 6.6% too wide.</p><p class="where">km.ci 0.5-6 (R, medical statistics)</p></div></li>
 <li id="j1"><div class="n"><span class="num" aria-hidden="true">1.<span class="fix"><del>10</del><ins>01</ins></span>29</span><span class="hide">1.1029 should be 1.0129</span></div><div class="t"><h3>Size of the J1 tide over the Moon&#x27;s 18.6-year cycle</h3><p>This tide, one of the smaller ones, comes out 8 to 11% too big.</p><p class="where">tide list of the International Hydrographic Organization, 8 May 2017; @neaps/tide-predictor 0.11.0 (npm); @slackwater/engine 1.0.0-beta.16 (npm)</p></div></li>
 <li id="iodine"><div class="n"><span class="num" aria-hidden="true">12<span class="fix"><del>9</del><ins>6</ins></span>.9045</span><span class="hide">129.9045 should be 126.9045</span></div><div class="t"><h3>Weight of iodine</h3><p>Every calculation with iodine is off by 2.4%.</p><p class="where">bpv-chemistry-pack 0.0.6 (npm)</p></div></li>
 <li id="earth"><div class="n"><span class="num" aria-hidden="true">125<span class="fix"><del>5</del><ins>6</ins></span>6.1517</span><span class="hide">12556.1517 should be 12566.1517</span></div><div class="t"><h3>Second overtone of the Earth&#x27;s year (also 12556.15 further down)</h3><p>The Earth&#x27;s place for the standard equinox J2000.0 is off by up to 54 arcseconds in the year 1900, and by less near 2000.</p><p class="where">PyMeeus 0.5.12 (Python)</p></div></li>
 <li id="robertson"><div class="n"><span class="num" aria-hidden="true">0.247<span class="fix"><del>0</del><ins>9</ins></span>2</span><span class="hide">0.24702 should be 0.24792</span></div><div class="t"><h3>Color of light at 3077 kelvin in Robertson&#x27;s table. The slip comes from a color science handbook</h3><p>A color temperature near 3100 K comes out up to 23 K wrong.</p><p class="where">Little CMS (cmswtpnt.c), and copies in lcms2-sys (Rust), python-lcms2 and pylibjpeg-openjpeg (Python)</p></div></li>
+<li id="rkf45"><div class="n"><span class="num" aria-hidden="true">410<span class="fix"><del>1</del><ins>4</ins></span></span><span class="hide">4101 should be 4104</span></div><div class="t"><h3>Runge-Kutta-Fehlberg method. The 2564 next to it should be 2565</h3><p>Every step goes 0.06% too far.</p><p class="where">au 0.10.0 (Rust, control systems)</p></div></li>
+<li id="omega"><div class="n"><span class="num" aria-hidden="true">0.<span class="fix"><del>1</del><ins>7</ins></span>211</span><span class="hide">0.1211 should be 0.7211</span></div><div class="t"><h3>How molecules bounce off each other (collision integral), for the viscosity of gases</h3><p>Only polar gases at a very high temperature reach this place in the table. There the viscosity comes out up to 6 times too high.</p><p class="where">jasali 2.3.4 (npm, chemistry)</p></div></li>
 <li id="moon"><div class="n"><span class="num" aria-hidden="true">0.<span class="fix"><del>101</del><ins>010</ins></span>7438</span><span class="hide">0.1017438 should be 0.0107438</span></div><div class="t"><h3>Moon&#x27;s mean anomaly at new and full moon</h3><p>Off by 0.09 degrees one century from 2000 and by 9 degrees ten centuries away. The formula belongs to the eclipse search. I did not measure what is left in its results.</p><p class="where">Swiss Ephemeris (swecl.c, three places), and 12 packages that contain it</p></div></li>
 <li id="bessel0"><div class="n"><span class="num" aria-hidden="true">0.0000<span class="fix"><del>0</del><ins>delete</ins></span>2734510407</span><span class="hide">0.000002734510407 should be 0.00002734510407</span></div><div class="t"><h3>Bessel function J0</h3><p>Results near x = 8 are off by 0.000004 instead of less than 0.0000001.</p><p class="where">leto-ops 0.57.1 (Rust)</p></div></li>
 <li id="bessel1"><div class="n"><span class="num" aria-hidden="true">0.0000<span class="fix"><del class="gap"></del><ins>0</ins></span>2457520174</span><span class="hide">0.00002457520174 should be 0.000002457520174</span></div><div class="t"><h3>Bessel function J1</h3><p>Results near x = 8 are off by 0.000005 instead of less than 0.0000001.</p><p class="where">leto-ops 0.57.1 (Rust)</p></div></li>
@@ -101,6 +141,11 @@ footer { padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid v
 <li id="okscript"><div class="n"><span class="num" aria-hidden="true">0.6299787<span class="fix"><del>99</del><ins>00</ins></span>5</span><span class="hide">0.6299787995 should be 0.6299787005</span></div><div class="t"><h3>OKLab color</h3><p>Too small to notice.</p><p class="where">color-name-list (npm), in a script of its own</p></div></li>
 <li id="bradford"><div class="n"><span class="num" aria-hidden="true">0.0283697<span class="fix"><del>5</del><ins>0</ins></span>94</span><span class="hide">0.0283697594 should be 0.0283697094</span></div><div class="t"><h3>Color of a D50 white on a D65 screen</h3><p>Too small to notice.</p><p class="where">visualguard 3.7.0 (npm)</p></div></li>
 <li id="loudness"><div class="n"><span class="num" aria-hidden="true">1.690659293182<span class="fix"><del>8</del><ins>4</ins></span>1</span><span class="hide">1.69065929318281 should be 1.69065929318241</span></div><div class="t"><h3>Loudness filter (ITU-R BS.1770)</h3><p>Too small to notice.</p><p class="where">dsp-audio-metrics 0.1.1 (npm)</p></div></li>
+<li id="nair"><div class="n"><span class="num" aria-hidden="true">2.7<span class="fix"><del>58</del><ins>85</ins></span>2</span><span class="hide">2.7582 should be 2.7852</span></div><div class="t"><h3>Nair&#x27;s confidence bands for survival curves, 95%</h3><p>Bands that use this place in the table are up to 1% too narrow.</p><p class="where">km.ci 0.5-6 (R, medical statistics)</p></div></li>
+<li id="root2"><div class="n"><span class="num" aria-hidden="true">1.414<span class="fix"><del>13562373095048</del><ins>21356237309504</ins></span>8</span><span class="hide">1.414135623730950488 should be 1.414213562373095048</span></div><div class="t"><h3>The square root of 2</h3><p>The density of the correlation coefficient is 0.006% too high.</p><p class="where">SuppDists 1.1-9.9 (R); Haplin 7.3.2 (R, genetics), a copy</p></div></li>
+<li id="daub5"><div class="n"><span class="num" aria-hidden="true">0.13842814<span class="fix"><del>3</del><ins>5</ins></span>901</span><span class="hide">0.138428143901 should be 0.138428145901</span></div><div class="t"><h3>Daubechies wavelet with 5 vanishing moments</h3><p>An error of 0.000000002.</p><p class="where">Rwave 2.6-5 (R)</p></div></li>
+<li id="chi13"><div class="n"><span class="num" aria-hidden="true">19.<span class="fix"><del>218</del><ins>812</ins></span></span><span class="hide">19.218 should be 19.812</span></div><div class="t"><h3>Chi-squared table, 13 degrees of freedom, 10%. Also 43.280 instead of 43.820, and 9.2236 instead of 9.236</h3><p>Used only for data with 13 dimensions, where the limit is 3% too low.</p><p class="where">OjaNP 2.0 (R)</p></div></li>
+<li id="smirnov"><div class="n"><span class="num" aria-hidden="true">0.8367<span class="fix"><del>7</del><ins>4</ins></span>5</span><span class="hide">0.836775 should be 0.836745</span></div><div class="t"><h3>Kolmogorov-Smirnov distribution at 0.62</h3><p>Too small to notice. The other 171 numbers in this table are right.</p><p class="where">waveslim 1.8.5 (R); wavethresh 4.7.3 (R)</p></div></li>
 </ol>
 </section>
 
@@ -111,23 +156,9 @@ footer { padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid v
 </section>
 
 <section>
-<h2>Check your code</h2>
-<p>Paste code with a table of numbers. It is compared with 214,846 places in tables on which at least four packages agree. Nothing leaves this page.</p>
-<label class="hide" for="code">Code</label>
-<textarea id="code" spellcheck="false"></textarea>
-<button id="go">Check</button><button id="example" class="second">Use an example</button>
-<div id="out" role="status"></div>
-<p>For whole folders, with Node 18 or newer:</p>
-<pre><code>npx github:NavjotSingh-ca/wrong-digit src/</code></pre>
-<p>It ends with 1 when it finds something, so it can also stand in your automatic tests. It can only know tables that others have published too. In a trial, 1,893 digits were changed on purpose in seven packages. It noticed 10% of them. Finding nothing does not mean that every number is right.</p>
-</section>
-
-<section>
-<h2>How it was done</h2>
-<p>For every number, the search looks at the three numbers before it and the three after it. When two packages have the same six neighbors but another number between them, one of the two may be a slip: one digit, two digits swapped, a digit missing, or a wrong power of ten.</p>
-<p>That gave 1,304 places in 27,221 packages with tables. Most are no mistakes: newer versions of a table, or numbers that only look alike. An AI (Claude) read them and ran some of the packages. A find is on the list only if a calculation shows that the right number fits and the wrong one does not.</p>
+<h2>How the list was made</h2>
+<p>The first search compared 27,221 packages with each other: the same numbers before and after, but another one in between. That gave 1,304 places. The second search used the checks above, which need no comparison. An AI (Claude) read every place and ran some of the packages. A find is on the list only if a calculation shows that the right number fits and the wrong one does not.</p>
 <p>It also found two known mistakes without being told: one in NumPy, fixed in 2026, and one in an astronomy paper of 2011, corrected by its authors in 2012.</p>
-<p>What it can't see: a mistake that everybody copied, tables that only one package has, and whole numbers without a decimal point.</p>
 </section>
 </main>
 <footer>
@@ -135,6 +166,7 @@ footer { padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid v
 </footer>
 <script type="module">
 import { checker } from "./core.mjs";
+import { alone, twice, lists } from "./alone.mjs";
 const $ = (id) => document.getElementById(id), out = $("out");
 let tool;
 const load = async () => tool ??= checker(new Uint8Array(await (await fetch("tables.bin")).arrayBuffer()), await (await fetch("proven.json")).json());
@@ -143,15 +175,17 @@ const go = async () => {
   if (!$("code").value.trim()) return say("Paste some code first.");
   say("Checking");
   try {
-    const found = (await load()).check($("code").value);
-    say(...(found.length ? found.map((x) => `Line ${x.line}: ${x.written} should ${x.proven ? "be" : "probably be"} ${x.right}. ${x.proven ? x.why : `${x.packages} packages have that number here`}.`) : ["Nothing found. Either the numbers are right, or fewer than four packages have this table."]));
+    const code = $("code").value, seen = new Map();
+    for (const x of [...(await load()).check(code), ...alone(code), ...twice([{ file: "your code", found: lists(code).filter((l) => l.length > 4) }])]) if (!seen.get(`${x.line} ${x.written}`)?.proven) seen.set(`${x.line} ${x.written}`, x);
+    const found = [...seen.values()];
+    say(...(found.length ? found.map((x) => `Line ${x.line}: ${x.written}${x.right ? ` should ${x.proven ? "be" : "probably be"} ${x.right}` : ""}. ${x.how[0].toUpperCase() + x.how.slice(1)}.`) : ["Nothing found. That does not mean that every number is right."]));
   } catch {
     say("The tables could not be loaded. Check your connection and try again.");
   }
 };
 $("go").onclick = go;
 $("example").onclick = () => {
-  $("code").value = "// Lanczos approximation of the gamma function\nconst p = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,\n  771.32342877765313, -176.61502916214059, 12.507343278668905,\n  -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];";
+  $("code").value = "// Pressure of water vapor at 0, 5, 10 ... 60 degrees, in kPa\nconst p = [0.6109, 0.8716, 1.2260, 1.7020, 2.3334, 3.6117,\n  4.2367, 5.6176, 7.3747, 9.5904, 12.3606, 15.7958, 20.0230];";
   go();
 };
 </script>

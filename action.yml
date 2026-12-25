@@ -1,0 +1,14 @@
+name: Wrong Digit
+description: Finds numbers in tables that look like a slip of the hand
+branding: { icon: edit-3, color: red }
+inputs:
+  path:
+    description: Files or folders to check
+    default: .
+runs:
+  using: composite
+  steps:
+    - run: node "$GITHUB_ACTION_PATH/bin/wrong-digit.mjs" $CHECK
+      shell: bash
+      env:
+        CHECK: ${{ inputs.path }}

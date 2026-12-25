@@ -89,10 +89,10 @@ export function checker(bytes, proven) {
     const out = [];
     n.forEach((v, i) => {
       const p = proven.find((p) => key(number(p.wrong)) === key(v) && p.near.every((x) => n.slice(Math.max(0, i - 15), i + 16).some((o) => o !== v && key(o) === key(number(x)))));
-      if (p) return out.push({ line: v.line, written: v.text, right: p.right, why: p.what, proven: true });
+      if (p) return out.push({ line: v.line, written: v.text, right: p.right, why: "proven", how: p.what, proven: true });
       if (v.d.length < 4 || i < 3 || i + 3 >= n.length) return;
       const k = known([n[i - 3], n[i - 2], n[i - 1], n[i + 1], n[i + 2], n[i + 3]]), why = k && slip(v, k.right);
-      if (why) out.push({ line: v.line, written: v.text, right: show(k.right), why, packages: k.packages, proven: false });
+      if (why) out.push({ line: v.line, written: v.text, right: show(k.right), why, how: `${k.packages === 255 ? "over 254" : k.packages} packages have that number in this table`, packages: k.packages, proven: false });
     });
     return out;
   }

@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { alone, lists, twice } from "../bin/alone.mjs";
 import { checker, number, print6, slip } from "../bin/core.mjs";
 
 const at = (f) => new URL(`../${f}`, import.meta.url);
@@ -76,4 +77,52 @@ test("the command line", () => {
   assert.equal(run().status, 0);
   assert.match(run("list").stdout, /6\.0477 should be 86\.0477/);
   assert.match(run("--version").stdout, /^\d+\.\d+\.\d+$/m);
+});
+
+// Real tables, as they stand in published packages: [what, code, wrong, right]
+const REAL = [
+  ["smooth, a digit missing (fdapace)", "c(76.0547, 77.2204, 78.3431, 79.4359, 80.5009, 81.5404, 82.5564, 83.5506, 84.5243, 5.4788, 86.4149, 87.3339, 88.2374, 89.1262)", "5.4788", "85.4788"],
+  ["smooth, whole numbers (islamic-date)", "[58316, 58345, 58375, 58404, 58434, 58463, 58493, 58522, 58552, 58581, 58611, 58640, 58670, 58699, 58729, 58758, 58788, 58717, 58847, 58876, 58906, 58936, 58965, 58995, 59024, 59054, 59083, 59113, 59142, 59172, 59201, 59231]", "58717", "58817"],
+  ["smooth, 0. missing (SSDforR)", "c(NA,.853,.888,.880,.864,.848,.833,.820,.808,.797,.787,778,.770,.763,.756,.750,.744,.739,.733,.729,.724,.720,.716,.712,.708)", "778", "0.778"],
+  ["smooth, digits swapped (OjaNP)", "{2.706,4.605,6.251,7.779,9.236,10.645,12.017,13.362,14.684,15.987,17.275,18.549,19.218,21.064,22.307,23.542,24.769,25.989,27.204,28.412}", "19.218", "19.812"],
+  ["a row that should add up to 1 (color-space)", "[0.8562, 0.3372, -0.1934,\n -0.8360, 1.8327, 0.0033,\n 0.0357, -0.00469, 1.0112]", "0.00469", "0.0469"],
+  ["mirrored", "[0.0352, -0.0854, 0.1350, 0.4598, 0.8068, 0.9327, 0.8068, 0.4958, 0.1350, -0.0854, 0.0352]", "0.4958", "0.4598"],
+  ["a famous number (SuppDists)", "static const double SQRT2=1.414135623730950488;", "1.414135623730950488", "1.414213562373095048"],
+];
+for (const [name, code, wrong, right] of REAL) test(`found without comparing: ${name}`, () => {
+  const found = alone(code);
+  assert.deepEqual(found.map((x) => [x.written, x.right]), [[wrong, right]]);
+  assert.ok(found[0].how);
+  assert.deepEqual(alone(code.replace(wrong, right)), []);
+});
+
+test("several rows fit and one does not: the row is named, not the number (Rwave)", () => {
+  const rows = [".482962913145 .836516303738 .224143868042 -.129409522551", ".332670552950 .806891509311 .459877502118 -.135011020010 -.085441273882 .035226291882", ".230377813309 .714846570553 .630880767930 -.027983769417 -.187034811719 .030841381836 .032883011667 -.010597401785", ".160102397974 .603829269797 .724308528438 .138428143901 -.242294887066 -.032244869585 .077571493840 -.006241490213 -.012580751999 .003335725285", ".077852054085 .396539319482 .729132090846 .469782287405 -.143906003929 -.224036184994 .071309219267 .080612609151 -.038029936935 -.016574541631 .012550998556 .000429577973 -.001801640704 .000353713800", ".054415842243 .312871590914 .675630736297 .585354683654 -.015829105256 -.284015542962 .000472484574 .128747426620 -.017369301002 -.044088253931 .013981027917 .008746094047 -.004870352993 -.000391740373 .000675449406 -.000117476784"];
+  const code = (r) => `[${r.map((x) => `[${x.split(" ").join(", ")}]`).join(",\n")}]`, found = alone(code(rows));
+  assert.deepEqual(found.map((x) => [x.line, x.right]), [[4, null]]);
+  assert.deepEqual(alone(code(rows.map((x) => x.replace(".138428143901", ".138428145901")))), []);
+});
+
+test("the same table twice", () => {
+  const table = "[0.4124564, 0.3575761, 0.1804375, 0.2126729, 0.7151522, 0.0721750, 0.0193339, 0.1191920, 0.9503041]", other = table.replace("0.7151522", "0.7115522");
+  const all = (a, b) => twice([a, b].map((t, i) => ({ file: `${i}.js`, found: lists(t) })));
+  assert.deepEqual(all(table, table), []);
+  assert.equal(all(table, other).length, 1);
+});
+
+test("numbers that only look odd are left alone", () => {
+  for (const code of [
+    "[12, 15, 9, 30, 22, 18, 41, 7, 19, 25, 11]", "[2.31, 2.35, 2.29, 7.31, 2.33, 2.36, 2.30, 2.34, 2.32, 2.28]", // measurements
+    "[1.0, 1.1, 1.2, 1.3, 2.0, 2.1, 2.2, 2.3, 2.4, 3.0, 3.1]", "[[0.4286, 0.2857, 0.7143], [0.1429, 0.5714, 0.2857]]",
+    "const PI = 3.14159; const E = 2.71828;", "x = 3.1415927",
+  ]) assert.deepEqual(alone(code), [], code);
+});
+
+test("a checked line is left alone, and long tables can be listed", () => {
+  const d = mkdtempSync(join(tmpdir(), "wrong-digit-"));
+  writeFileSync(join(d, "a.py"), "m = [0.8562, 0.3372, -0.1934,\n -0.8360, 1.8327, 0.0033,\n 0.0357, -0.00469, 1.0112]\n");
+  assert.match(run(d).stdout, /a\.py:3 {2}0\.00469/);
+  assert.match(run("tables", d).stdout, /a\.py:1-3 {2}9 numbers/);
+  writeFileSync(join(d, "a.py"), "m = [0.8562, 0.3372, -0.1934,\n -0.8360, 1.8327, 0.0033,\n 0.0357, -0.00469, 1.0112]  # wrong-digit ok\n");
+  assert.equal(run(d).status, 0);
 });

@@ -19,7 +19,7 @@ def mark(wrong, right):
     note = e(new) if new else "delete"
     return f'<span class="num" aria-hidden="true">{e(a[:i])}<span class="fix">{pen}<ins>{note}</ins></span>{e(a[len(a) - j:]) if j else ""}</span><span class="hide">{e(wrong)} should be {e(right)}</span>'
 
-serious = ["growth", "ralston", "rkf45", "j1", "iodine", "earth", "robertson", "moon"]
+serious = ["growth", "hijri", "range", "durbin", "ralston", "maximum", "cat97", "hall", "j1", "iodine", "earth", "robertson", "rkf45", "omega", "moon"]
 order = [f for i in serious for f in finds if f["id"] == i] + [f for f in finds if f["id"] not in serious]
 
 def row(f):
@@ -77,6 +77,9 @@ button {{ font: inherit; font-weight: 700; padding: .5rem 1.2rem; margin: .7rem 
 button.second {{ background: none; color: var(--ink) }}
 #out {{ margin-top: 1rem; min-height: 1.6rem }}
 #out p {{ padding: .5rem 0 }}
+.ways {{ margin: 1rem 0 0; max-width: 46rem }}
+.ways dt {{ font-weight: 700; margin-top: 1rem }}
+.ways dd {{ margin: 0; line-height: 1.75 }}
 pre {{ background: var(--sheet); border-left: 3px solid var(--ink); padding: .8rem 1rem; overflow-x: auto; font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; margin: .9rem 0 }}
 footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid var(--rule) }}
 @media (max-width: 40rem) {{ .table ol {{ grid-template-columns: 1fr; gap: .9rem }} .table li {{ display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline }} .table li span.m {{ width: 6.5rem }} .finds li {{ grid-template-columns: 1fr }} header {{ padding-top: 2rem }} }}
@@ -97,12 +100,42 @@ footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid 
 <p>Average length of boys in cm, as it stands in fdapace 0.6.0, a package for statistics in R.</p>
 </div>
 <p class="lead">Software is full of long tables that somebody typed or copied: tides, planets, colors, growth charts. When a digit is wrong, nothing crashes. The answers are just wrong.</p>
-<p class="lead">This project read the numbers in 132,000 published packages, looked for tables that disagree, and proved by calculation which side is right. It found {len(finds)} mistakes. Most are tiny. Some are not.</p>
+<p class="lead">Wrong Digit is a tool that points to such numbers and says why they look wrong. Run on 132,000 published packages, it led to {len(finds)} mistakes, each proven by calculation. Most are tiny. Some are not.</p>
+<pre><code>npx github:NavjotSingh-ca/wrong-digit src/</code></pre>
 </header>
+
+<section id="check">
+<h2>Check your code</h2>
+<p>Paste code with a table of numbers. Nothing leaves this page.</p>
+<label class="hide" for="code">Code</label>
+<textarea id="code" spellcheck="false"></textarea>
+<button id="go">Check</button><button id="example" class="second">Use an example</button>
+<div id="out" role="status"></div>
+<p>For whole folders, use the command at the top. It needs Node 18 or newer, installs nothing else and sends nothing. It ends with 1 when it finds something, so it can also stand in your automatic tests.</p>
+</section>
+
+<section>
+<h2>How the tool knows</h2>
+<p>It does not know your numbers. It knows how tables behave.</p>
+<dl class="ways">
+<dt>Smooth</dt><dd>Numbers that grow evenly have a sudden jump, and one changed digit would remove it. This found {mark("6.0477", "86.0477")} above.</dd>
+<dt>Sums</dt><dd>Weights, filters and color tables have rows that add up to 1, to 0 or to the square root of 2. One row does not. This found {mark("0.00469", "0.0469")} in a color package.</dd>
+<dt>Mirrored</dt><dd>A list reads the same from both ends, except in one place.</dd>
+<dt>Famous numbers</dt><dd>The digits of pi or of the square root of 2 are right, then one is wrong, then they are right again. This found {mark("1.414135623", "1.414213562")} in a package for statistics.</dd>
+<dt>Twice</dt><dd>The same table stands in your project two times, with one number different.</dd>
+<dt>Other packages</dt><dd>214,846 places in tables on which at least four published packages agree. Yours says something else.</dd>
+</dl>
+</section>
+
+<section>
+<h2>How good is it?</h2>
+<p>On 25 December 2026 it went through 127,960 packages, 6 million files, without comparing them with each other. It raised 68 flags. 48 were real slips, 20 were not. So a flag is a reason to look, not a proof.</p>
+<p>Finding nothing does not mean that all numbers are right. When 978 digits were changed on purpose in ten real lookup tables, it noticed half of them. In whole packages, where most numbers stand alone, it noticed one in ten (240 of 2,415). Those can only be checked by someone who knows what they are. For that, the tool lists your long tables, and a guide shows Claude or another AI how to prove each one with a calculation.</p>
+</section>
 
 <section>
 <h2>The list</h2>
-<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 24 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all {len(finds)}.</p>
+<p>The red pencil shows what is wrong and what belongs there. The versions are the newest ones on 25 December 2026. <a href="https://github.com/NavjotSingh-ca/wrong-digit/blob/main/prove.py">One script</a> proves all {len(finds)}.</p>
 <ol class="finds">
 {chr(10).join(map(row, order))}
 </ol>
@@ -115,23 +148,9 @@ footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid 
 </section>
 
 <section>
-<h2>Check your code</h2>
-<p>Paste code with a table of numbers. It is compared with 214,846 places in tables on which at least four packages agree. Nothing leaves this page.</p>
-<label class="hide" for="code">Code</label>
-<textarea id="code" spellcheck="false"></textarea>
-<button id="go">Check</button><button id="example" class="second">Use an example</button>
-<div id="out" role="status"></div>
-<p>For whole folders, with Node 18 or newer:</p>
-<pre><code>npx github:NavjotSingh-ca/wrong-digit src/</code></pre>
-<p>It ends with 1 when it finds something, so it can also stand in your automatic tests. It can only know tables that others have published too. In a trial, 1,893 digits were changed on purpose in seven packages. It noticed 10% of them. Finding nothing does not mean that every number is right.</p>
-</section>
-
-<section>
-<h2>How it was done</h2>
-<p>For every number, the search looks at the three numbers before it and the three after it. When two packages have the same six neighbors but another number between them, one of the two may be a slip: one digit, two digits swapped, a digit missing, or a wrong power of ten.</p>
-<p>That gave 1,304 places in 27,221 packages with tables. Most are no mistakes: newer versions of a table, or numbers that only look alike. An AI (Claude) read them and ran some of the packages. A find is on the list only if a calculation shows that the right number fits and the wrong one does not.</p>
+<h2>How the list was made</h2>
+<p>The first search compared 27,221 packages with each other: the same numbers before and after, but another one in between. That gave 1,304 places. The second search used the checks above, which need no comparison. An AI (Claude) read every place and ran some of the packages. A find is on the list only if a calculation shows that the right number fits and the wrong one does not.</p>
 <p>It also found two known mistakes without being told: one in NumPy, fixed in 2026, and one in an astronomy paper of 2011, corrected by its authors in 2012.</p>
-<p>What it can't see: a mistake that everybody copied, tables that only one package has, and whole numbers without a decimal point.</p>
 </section>
 </main>
 <footer>
@@ -139,6 +158,7 @@ footer {{ padding: 2rem 1.25rem 3rem; color: var(--soft); border-top: 1px solid 
 </footer>
 <script type="module">
 import {{ checker }} from "./core.mjs";
+import {{ alone, twice, lists }} from "./alone.mjs";
 const $ = (id) => document.getElementById(id), out = $("out");
 let tool;
 const load = async () => tool ??= checker(new Uint8Array(await (await fetch("tables.bin")).arrayBuffer()), await (await fetch("proven.json")).json());
@@ -147,15 +167,17 @@ const go = async () => {{
   if (!$("code").value.trim()) return say("Paste some code first.");
   say("Checking");
   try {{
-    const found = (await load()).check($("code").value);
-    say(...(found.length ? found.map((x) => `Line ${{x.line}}: ${{x.written}} should ${{x.proven ? "be" : "probably be"}} ${{x.right}}. ${{x.proven ? x.why : `${{x.packages}} packages have that number here`}}.`) : ["Nothing found. Either the numbers are right, or fewer than four packages have this table."]));
+    const code = $("code").value, seen = new Map();
+    for (const x of [...(await load()).check(code), ...alone(code), ...twice([{{ file: "your code", found: lists(code).filter((l) => l.length > 4) }}])]) if (!seen.get(`${{x.line}} ${{x.written}}`)?.proven) seen.set(`${{x.line}} ${{x.written}}`, x);
+    const found = [...seen.values()];
+    say(...(found.length ? found.map((x) => `Line ${{x.line}}: ${{x.written}}${{x.right ? ` should ${{x.proven ? "be" : "probably be"}} ${{x.right}}` : ""}}. ${{x.how[0].toUpperCase() + x.how.slice(1)}}.`) : ["Nothing found. That does not mean that every number is right."]));
   }} catch {{
     say("The tables could not be loaded. Check your connection and try again.");
   }}
 }};
 $("go").onclick = go;
 $("example").onclick = () => {{
-  $("code").value = "// Lanczos approximation of the gamma function\\nconst p = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,\\n  771.32342877765313, -176.61502916214059, 12.507343278668905,\\n  -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];";
+  $("code").value = "// Pressure of water vapor at 0, 5, 10 ... 60 degrees, in kPa\\nconst p = [0.6109, 0.8716, 1.2260, 1.7020, 2.3334, 3.6117,\\n  4.2367, 5.6176, 7.3747, 9.5904, 12.3606, 15.7958, 20.0230];";
   go();
 }};
 </script>
@@ -164,6 +186,7 @@ $("example").onclick = () => {{
 '''
 open("docs/index.html", "w").write(page)
 shutil.copy("bin/core.mjs", "docs/core.mjs")
+shutil.copy("bin/alone.mjs", "docs/alone.mjs")
 shutil.copy("data/tables.bin", "docs/tables.bin")
 shutil.copy("data/proven.json", "docs/proven.json")
 open("docs/.nojekyll", "w").close()

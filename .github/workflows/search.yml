@@ -1,5 +1,5 @@
 name: Search
-# The whole search: which packages, reading them, comparing the tables. It runs only when someone presses "Run workflow".
+# The whole search: which packages, reading them, comparing the tables, and the checks that need no comparison. It runs only when someone presses "Run workflow".
 # Packages are downloaded and read as text. Nothing in them is run.
 on:
   workflow_dispatch:
@@ -29,8 +29,26 @@ jobs:
       - run: python3 -W ignore search/read.py names.tsv ${{ matrix.part }} 16 part-${{ matrix.part }}.jsonl
       - uses: actions/upload-artifact@v5
         with: { name: "part-${{ matrix.part }}", path: "part-*.jsonl", retention-days: 14 }
+  alone:
+    needs: names
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v5
+        with: { name: names }
+      - run: timeout 45m python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 16 alone-${{ matrix.part }}.jsonl > log.txt 2>&1 || true; cat log.txt
+      - uses: actions/upload-artifact@v5
+        with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl", retention-days: 14 }
   compare:
-    needs: read
+    needs: [read, alone]
     permissions:
       contents: write
     if: ${{ !cancelled() }}
@@ -40,12 +58,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { pattern: "part-*", path: parts }
+      - uses: actions/download-artifact@v5
+        with: { pattern: "alone-*", path: alone }
       - run: pip install numpy
       - run: python3 search/compare.py parts found.json tables.bin
       - run: python3 -W ignore search/look.py found.json 0 1500 > look.txt
       - name: Put the results on the branch "results"
         run: |
-          mkdir out && mv found.json tables.bin look.txt out/ && cd out
+          mkdir out && find alone -name '*.jsonl' | xargs cat > out/alone.jsonl && mv found.json tables.bin look.txt out/ && cd out
           git init -q -b results && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Results of the search"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results
