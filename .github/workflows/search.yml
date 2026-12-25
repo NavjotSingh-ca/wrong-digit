@@ -1,51 +1,41 @@
 name: Search
-# The whole search: which packages, reading them, comparing the tables. It runs only when someone presses "Run workflow".
-# Packages are downloaded and read as text. Nothing in them is run.
 on:
-  workflow_dispatch:
+  push:
+    branches: [search]
 permissions:
   contents: read
+  actions: read
 jobs:
-  names:
+  alone:
     runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - run: python3 search/names.py > names.tsv && cut -f1 names.tsv | sort | uniq -c
-      - uses: actions/upload-artifact@v5
-        with: { name: names, path: names.tsv }
-  read:
-    needs: names
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 18
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
       - uses: actions/download-artifact@v5
-        with: { name: names }
-      - run: python3 -W ignore search/read.py names.tsv ${{ matrix.part }} 16 part-${{ matrix.part }}.jsonl
+        with: { name: names, run-id: 51504571423, github-token: "${{ github.token }}" }
+      - run: python3 -W ignore search/alone.py names.tsv ${{ matrix.part }} 24 alone-${{ matrix.part }}.jsonl
       - uses: actions/upload-artifact@v5
-        with: { name: "part-${{ matrix.part }}", path: "part-*.jsonl", retention-days: 14 }
-  compare:
-    needs: read
-    permissions:
-      contents: write
+        with: { name: "alone-${{ matrix.part }}", path: "alone-*.jsonl", retention-days: 14 }
+  collect:
+    needs: alone
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { pattern: "part-*", path: parts }
-      - run: pip install numpy
-      - run: python3 search/compare.py parts found.json tables.bin
-      - run: python3 -W ignore search/look.py found.json 0 1500 > look.txt
-      - name: Put the results on the branch "results"
-        run: |
-          mkdir out && mv found.json tables.bin look.txt out/ && cd out
-          git init -q -b results && git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Results of the search"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results
+        with: { pattern: "alone-*", path: parts }
+      - run: |
+          mkdir out && find parts -name '*.jsonl' | xargs cat > out/alone.jsonl && wc out/alone.jsonl && cd out
+          git init -q -b results-alone && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "What the tool finds without comparing"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results-alone
