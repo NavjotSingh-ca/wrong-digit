@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { pattern: "alone-*", path: parts, run-id: 51816198749, github-token: "${{ github.token }}" }
+        with: { pattern: "alone-*", path: parts, run-id: 51821265329, github-token: "${{ github.token }}" }
       - run: |
-          mkdir out && find parts -name '*.jsonl' | tee /dev/stderr | xargs cat > out/alone.jsonl && wc out/alone.jsonl && cd out
+          mkdir out && find parts -name '*.jsonl' | tee /dev/stderr | xargs cat > out/alone.jsonl && find parts -name '*.count' | xargs -I{} sh -c 'cat {}; echo' > out/count.jsonl && wc out/alone.jsonl && cd out
           git init -q -b results-alone && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "What the tool finds without comparing"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results-alone
