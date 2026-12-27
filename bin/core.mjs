@@ -39,6 +39,24 @@ export function slip(x, y) {
   return t.length === s.length + 1 && same < 13 && s.slice(same) === t.slice(same + 1) ? "digit missing or added" : null;
 }
 
+/** Fortran: comments and the marks for "this line goes on" become spaces, so that a table stays one table. Places and lines stay the same. */
+export function fortran(code, fixed) {
+  const blank = (t) => t.replace(/[^\n\r]/g, " ");
+  return code.split("\n").map((l) => {
+    if (fixed && /^[cC*dD!#]/.test(l) && !/^(data|double|dimension|call|character|common|complex|continue|close|cycle|deallocate|do)\b/i.test(l)) return blank(l);
+    if (fixed && /^ {5}[^ 0\r]/.test(l)) l = `      ${l.slice(6)}`;
+    else if (fixed && /^\t[1-9]/.test(l)) l = `\t ${l.slice(2)}`;
+    if (!l.includes("!")) return l;
+    let quote = "";
+    for (let i = 0; i < l.length; i++) {
+      if (quote) quote = l[i] === quote ? "" : quote;
+      else if (l[i] === "'" || l[i] === '"') quote = l[i];
+      else if (l[i] === "!") return l.slice(0, i) + blank(l.slice(i));
+    }
+    return l;
+  }).join("\n");
+}
+
 const ROW = 15;
 
 /** SHA-1 of a short text, first 6 bytes. Used only as a fingerprint, so a page can do it without waiting. */

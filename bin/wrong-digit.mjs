@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { alone, lists, twice } from "./alone.mjs";
-import { checker } from "./core.mjs";
+import { checker, fortran } from "./core.mjs";
 
 const at = (f) => new URL(`../${f}`, import.meta.url);
 const HELP = `wrong-digit: finds numbers in your code that look like a slip of the hand
@@ -23,7 +23,7 @@ famous constants, the same table twice in your code, and TABLES spots that at le
 
 It ends with 0 when nothing was found, 1 when something was found, and 2 when it could not check.
 Finding nothing does not mean that all numbers are right: most numbers can't be checked this way.`;
-const CODE = new Set(".js .mjs .cjs .jsx .ts .tsx .mts .py .pyx .pxd .pxi .c .h .cc .cpp .cxx .hpp .hh .f .f90 .f77 .for .f95 .rs .go .java .r .jl .cu .cl .glsl .m .inc .kt .swift .cs .php .rb .lua .dart .zig .scala".split(" "));
+const CODE = new Set(".js .mjs .cjs .jsx .ts .tsx .mts .py .pyx .pxd .pxi .c .h .cc .cpp .cxx .hpp .hh .f .f90 .f77 .for .f95 .f03 .f08 .ftn .fpp .rs .go .java .r .jl .cu .cl .glsl .m .inc .kt .swift .cs .php .rb .lua .dart .zig .scala".split(" "));
 
 const proven = JSON.parse(readFileSync(at("data/proven.json"), "utf8"));
 const { check, count } = checker(readFileSync(at("data/tables.bin")), proven);
@@ -38,6 +38,18 @@ function* files(path, tests, top = true) {
     if (e.isDirectory()) yield* files(p, tests, false);
     else if (e.isFile() && CODE.has(extname(e.name).toLowerCase()) && statSync(p).size < 5e6) yield p;
   }
+}
+
+/** The text of a file, ready for the checks. Old Fortran is written in columns: a mark in column 6 continues the line above. */
+function source(file, code) {
+  const ext = extname(file).toLowerCase();
+  if ([".f90", ".f95", ".f03", ".f08"].includes(ext)) return fortran(code, false);
+  if ([".f", ".for", ".f77", ".ftn", ".fpp"].includes(ext)) {
+    const marks = (code.match(/^ {5}[^ 0\r\n]/gm) ?? []).length + (code.match(/^[cC*]/gm) ?? []).length, ends = (code.match(/^[^!\n]*&[ \t]*(![^\n]*)?\r?$/gm) ?? []).length;
+    return fortran(code, marks >= ends);
+  }
+  if (ext === ".inc" && (code.match(/^ {5}[^ 0\r\n]/gm) ?? []).length > 2 && !/;[ \t]*\r?$|&[ \t]*\r?$/m.test(code)) return fortran(code, true);
+  return code;
 }
 
 /** Lines that somebody has checked: "wrong-digit ok" */
@@ -55,13 +67,13 @@ function main(args) {
   try {
     for (const p of paths) for (const file of files(p, flag("--tests"))) {
       read++;
-      const code = readFileSync(file, "latin1"), found = lists(code);
+      const raw = readFileSync(file, "latin1"), code = source(file, raw), found = lists(code);
       if (only) {
         for (const t of found) if (t.filter((x) => x.digits > 3 && !x.whole).length > 5) all.push({ file, line: t[0].line, to: t.at(-1).line, numbers: t.length, starts: t.slice(0, 4).map((x) => (x.sign < 0 ? "-" : "") + x.text).join(", ") });
         continue;
       }
-      known.push({ file, fine: okay(code), found: found.filter((t) => t.length > 4) });
-      const seen = new Map(), fine = okay(code);
+      known.push({ file, fine: okay(raw), found: found.filter((t) => t.length > 4) });
+      const seen = new Map(), fine = okay(raw);
       for (const x of [...check(code), ...alone(code, found)]) {
         if (fine.has(x.line)) continue;
         const k = `${x.line} ${x.written}`, old = seen.get(k);

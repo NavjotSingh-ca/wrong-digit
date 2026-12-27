@@ -136,3 +136,21 @@ test("a number that fits neither its row nor its column", () => {
   const found = alone(code());
   assert.deepEqual(found.map((x) => [x.line, x.written, x.right, x.how]), [[5, rows[4][3], right, "it fits neither its row nor its column"]]);
 });
+
+test("old Fortran: a mark in column 6 and comments don't break a table", () => {
+  const d = mkdtempSync(join(tmpdir(), "wrong-digit-")), f = (x) => writeFileSync(join(d, "a.f"), x);
+  const code = `c     square roots, 1.5
+      data x/3.16228, 3.31662, 3.46410, 3.60555,
+     13.74166, 3.87298, 4.00000, 4.12311, 4.24264, ! four
+     2 4.35890, 4.47214, 4.85258, 4.69042,
+C     a comment in the middle
+     $ 4.79583, 4.89898, 5.00000, 5.09902, 5.19615/
+      end
+`;
+  f(code);
+  assert.match(run(d).stdout, /a\.f:4 {2}4\.85258 should probably be 4\.58258/);
+  f(code.replace("4.85258", "4.58258"));
+  assert.equal(run(d).status, 0);
+  f(code.replace("4.69042,", "4.69042, ! wrong-digit ok"));
+  assert.equal(run(d).status, 0);
+});
