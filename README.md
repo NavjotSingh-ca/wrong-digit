@@ -58,7 +58,7 @@ Then say "check the numbers in this project". Other agents can read [the guide](
 
 ## The list
 
-Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` proves every line. Four have been confirmed and fixed by the projects themselves since they were reported on 24 December.
+Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` proves every line. Six have been confirmed and fixed by the projects themselves since they were reported on 24 December.
 
 | Written | Right | What | Where | Effect |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` pr
 | 17595 | 0.17595 | Durbin's table for the CUSUM of squares test, 39 and 5% | dLagM 1.1.13 (R) | Fifteen numbers in this table lost their leading "0.", and one lost a digit (0.594 instead of 0.1594). With these limits the test can never fail. The package's own plot uses a column without mistakes. |
 | 3356 | 3346 | Ralston's method for differential equations | mathru 0.16.2 (Rust) | Every step goes 0.17% too far, so smaller steps don't make the answer better. |
 | 8.83 | 8.38 | Studentized maximum modulus, 9 comparisons and 2 degrees of freedom, 5% | WRS2 1.1-7 (R, robust statistics) | With 9 comparisons and between 2 and 3 degrees of freedom, confidence intervals come out up to 5% too wide. The other 512 numbers in this table are right. |
-| 0.00469 | 0.0469 | CAT97s color adaptation | color-space 3.6.0 (npm); @grewer/color-space, a copy (npm); @omnidyon/color-utilities 1.0.4 (npm) | White no longer stays white: blue comes out 4% too strong. |
+| 0.00469 | 0.0469 | CAT97s color adaptation | color-space 3.6.0 (npm); @grewer/color-space, a copy (npm); @omnidyon/color-utilities 1.0.4 (npm) | White no longer stays white: blue comes out 4% too strong. **[Confirmed and fixed by color-space](https://github.com/colorjs/color-space/issues/74)** |
 | 1.6194 | 1.5194 | Hall-Wellner confidence bands for survival curves, 99%. Also 1.3954 instead of 1.3984, and 1.6139 instead of 1.6169 | km.ci 0.5-6 (R, medical statistics) | Bands that use this place in the table are up to 6.6% too wide. |
 | 1.1029 | 1.0129 | Size of the J1 tide over the Moon's 18.6-year cycle | tide list of the International Hydrographic Organization, 8 May 2017; @neaps/tide-predictor 0.11.0 (npm); @slackwater/engine 1.0.0-beta.16 (npm) | This tide, one of the smaller ones, comes out 8 to 11% too big. **[Confirmed and fixed by Slackwater](https://github.com/openwatersio/slackwater/issues/653)** |
 | 129.9045 | 126.9045 | Weight of iodine | bpv-chemistry-pack 0.0.6 (npm) | Every calculation with iodine is off by 2.4%. |
@@ -82,7 +82,7 @@ Newest versions on 25 December 2026. `pip install mpmath && python3 prove.py` pr
 | 0.004881503682 | 0.004281503682 | Daubechies wavelet with 9 vanishing moments | Rwave 2.6-5 (R) | The filter's numbers no longer add up to the square root of 2, so a signal is not rebuilt exactly. |
 | 0.129766967567 | 0.129766867567 | Daubechies wavelet with 6 vanishing moments | Rwave 2.6-5 (R) | An error of 0.0000001. |
 | 0.02599040371 | 0.0259040371 | OKLab color | kolor 0.1.9 and kolor-64 0.1.9 (Rust) | Gray is no longer exactly gray: it gets a slight yellow value. |
-| 13680 | 13860 | Random numbers from a binomial distribution | simulation 9.0.0 (npm) | A very small bias. NumPy had the same slip and fixed it in version 2.5. |
+| 13680 | 13860 | Random numbers from a binomial distribution | simulation 9.0.0 (npm) | A very small bias. NumPy had the same slip and fixed it in version 2.5. **[Confirmed and fixed by simulation](https://github.com/scottfr/simulation/issues/15)** |
 | 34.28 | 34.38 | Chi-squared table, 25 degrees of freedom, 10% | @antv/data-set, jandas, spm-simple-statistics and w-geo (npm), which contain an old copy of simple-statistics | The limit is 0.3% too low. simple-statistics itself is right today. |
 | 2.02311 | 2.03211 | Blue in YUV colors | react-base16-styling (npm), and 12 packages that contain the same code, among them streamlit, voila and @quantumblack/kedro-viz | Blue is up to 0.4% too weak. |
 | 0.31135 | 0.311135 | YIQ color | colorscience 1.0.9 (R) | Gray gets a color value of 0.0002 instead of 0. |
